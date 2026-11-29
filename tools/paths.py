@@ -16,6 +16,7 @@
     NOVEL_TRANSLATION     рабочая папка перевода (translation/)
     NOVEL_AINOVEL_EDIT    то же, старое имя переменной (для совместимости)
     NOVEL_SKILLS          скиллы агента (.agents/skills/ в корне репозитория)
+    NOVEL_PAIRS           выгрузки «output ↔ JA» (reports/pairs/)
 """
 
 import os
@@ -74,6 +75,7 @@ AUDIT_ROOT = REPORTS_ROOT / "_audit"
 PREFILTER_ROOT = AUDIT_ROOT / "_prefilter"
 LOG_ROOT = REPORTS_ROOT / "_log"
 DISPATCH_ROOT = REPORTS_ROOT / "_dispatch"
+PAIRS_ROOT = _env_path("NOVEL_PAIRS", REPORTS_ROOT / "pairs")
 
 
 def frame_relpath(name):

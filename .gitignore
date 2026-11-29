@@ -43,4 +43,4 @@ translation/reports/_audit/_prefilter/*-alignment.md
 
 # пары «output ↔ японский оригинал» для стороннего ИИ (регенерируются
 # tools/pair_blocks.py, исходники не меняются)
-/pairs/
+/translation/reports/pairs/

@@ -21,13 +21,13 @@ pair_blocks.py — один файл «output ↔ японский оригин�
 
 ИСПОЛЬЗОВАНИЕ (из корня репозитория)
 ====================================
-    python tools/pair_blocks.py v6-ch03            # -> pairs/v6-ch03.md
+    python tools/pair_blocks.py v6-ch03            # -> translation/reports/pairs/v6-ch03.md
     python tools/pair_blocks.py 6-ch03              # ведущая v необязательна
     python tools/pair_blocks.py v6-ch03 --out /tmp/one.md   # свой путь
     python tools/pair_blocks.py --list              # какие главы доступны
     python tools/pair_blocks.py --self-test         # самопроверка
 
-    # опции: --project translation  --out-dir pairs  --quiet
+    # опции: --project translation  --out-dir translation/reports/pairs  --quiet
 
 СОПОСТАВЛЕНИЕ БЛОКОВ
 ====================
@@ -49,6 +49,9 @@ import sys
 import tempfile
 from collections import OrderedDict
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import PAIRS_ROOT  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -439,9 +442,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="показать доступные слаги и выйти")
     ap.add_argument("--project", default=str(ROOT / "translation"),
                     help="каталог проекта (по умолчанию translation)")
-    ap.add_argument("--out-dir", default=str(ROOT / "pairs"),
+    ap.add_argument("--out-dir", default=str(PAIRS_ROOT),
                     help="куда писать файл, если не задан --out "
-                         "(по умолчанию <корень>/pairs)")
+                         "(по умолчанию translation/reports/pairs/)")
     ap.add_argument("--out", default=None, help="путь итогового файла")
     ap.add_argument("--quiet", action="store_true", help="без вывода в консоль")
     ap.add_argument("--self-test", action="store_true",

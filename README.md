@@ -72,7 +72,8 @@ translation/
 │   ├── _audit/                  #   отчёты аудита; _prefilter/ — выгрузки предфильтров
 │   │                             #   _audit/sma/<chapter>/ — рабочий SMA (a/ b/ c/ analysis/)
 │   ├── _log/                    #   журнал решений (удаления, сомнения, термины)
-│   └── _dispatch/               #   реестр оркестратора (ledger.json, TASKS.md)
+│   ├── _dispatch/               #   реестр оркестратора (ledger.json, TASKS.md)
+│   └── pairs/                   #   выгрузки «output ↔ JA» для стороннего ИИ
 ├── legacy/                      # ВЫНЕСЕННЫЙ legacy-код (НЕ в pipeline)
 │   └── semantic-audit-auto/     # автоматический semantic audit — НЕ реализован,
 │                                 #   НЕ поддерживается; см. LEGACY.md
@@ -324,12 +325,12 @@ PDF (кириллица и изображения обрабатываются �
 что получилось в `output/`, и японский оригинал — блок к блоку:
 
 ```bash
-python tools/pair_blocks.py v6-ch03     # -> pairs/v6-ch03.md (один файл)
+python tools/pair_blocks.py v6-ch03     # -> translation/reports/pairs/v6-ch03.md
 python tools/pair_blocks.py --list      # какие слаги доступны
 python tools/pair_blocks.py --self-test # самопроверка на временных файлах
 ```
 
-Файл пишется в отдельную папку `pairs/` (`--out-dir`, `--out` — свой путь);
+Файл пишется в `translation/reports/pairs/` (`--out-dir`, `--out` — свой путь);
 исходники `output/` и `pair_translates/ja/` не изменяются. Внутри файла блоки:
 
 ```text
