@@ -11,19 +11,27 @@ merge_volume.py
 
     noverl/
     ├── tools/
-    │   └── merge_volume.py
+    │   ├── merge_volume.py
+    │   └── paths.py            # все пути проекта (переменные)
     │
-    ├── images/
-    │   ├── v14/
-    │   │   ├── 14-1.jpeg
-    │   │   ├── 14-2.jpeg
-    │   │   └── ...
-    │   ├── v15/
-    │   │   └── ...
-    │   └── v16/
-    │       └── ...
+    ├── source/
+    │   ├── text/               # исходники томов (NN-ja.epub, NN-en.pdf, …)
+    │   └── images/             # извлечённые изображения
+    │       ├── v14/
+    │       │   ├── 14-1.jpeg
+    │       │   ├── 14-2.jpeg
+    │       │   └── ...
+    │       ├── v15/
+    │       │   └── ...
+    │       └── v16/
+    │           └── ...
     │
-    └── AINovelEdit/
+    ├── book_assets/
+    │   ├── prefaces/           # вручную: vN.md, credits.md, qr-donate.png
+    │   ├── styles/             # вручную: pdf-header.typ
+    │   └── frames/             # вручную: border.webp, separator.webp
+    │
+    └── translation/
         └── output/
             ├── v14-ch01.md
             ├── v14-ch02.md
@@ -63,26 +71,26 @@ Markdown-маркеры:
 
 Изображение ищется по ПОЛНОМУ ID:
 
-    img_14-9  -> images/v14/14-9.jpeg
-    img_15-1  -> images/v15/15-1.jpeg
-    img_16-27 -> images/v16/16-27.jpeg
+    img_14-9  -> source/images/v14/14-9.jpeg
+    img_15-1  -> source/images/v15/15-1.jpeg
+    img_16-27 -> source/images/v16/16-27.jpeg
 
 
 Результат:
 
-    AINovelEdit/output/14-merged.md
-    AINovelEdit/output/14-merged.pdf
+    translation/output/14-merged.md
+    translation/output/14-merged.pdf
 
-Предисловие переводчика (ручной файл prefaces/v<N>.md, например
-prefaces/v14.md) добавляется в начало тома как отдельный блок.
-Файл заполняется вручную и скриптом никогда не изменяется.
+Предисловие переводчика (ручной файл book_assets/prefaces/v<N>.md,
+например book_assets/prefaces/v14.md) добавляется в начало тома как
+отдельный блок. Файл заполняется вручную и скриптом никогда не изменяется.
 
-Credits с донатами (ручной файл prefaces/credits.md) добавляется
-ВСЕГДА и В САМЫЙ КОНЕЦ тома — после всех глав, эпилога и послесловия.
-Файл тоже никогда не изменяется скриптом; если его нет — том
+Credits с донатами (ручной файл book_assets/prefaces/credits.md)
+добавляется ВСЕГДА и В САМЫЙ КОНЕЦ тома — после всех глав, эпилога и
+послесловия. Файл тоже никогда не изменяется скриптом; если его нет — том
 собирается без credits (в консоли печатается уведомление).
-Необязательный QR-код оплаты (prefaces/qr-donate.png, см. load_credits)
-добавляется в конец credits, если файл лежит рядом.
+Необязательный QR-код оплаты (book_assets/prefaces/qr-donate.png,
+см. load_credits) добавляется в конец credits, если файл лежит рядом.
 
 PDF собирается автоматически:
     * есть typst/xelatex/lualatex/pdflatex → pandoc --pdf-engine=<движок>;
@@ -95,9 +103,13 @@ PDF собирается автоматически:
     * цвет ссылок — --pdf-link-color (по умолчанию #1f4e79); в Typst он
       задаётся правилом `#show link` (через -V linkcolor нельзя: значение
       попадает в разметку, где «#» начинает код);
-    * рамка и прочие стили — ручной файл prefaces/pdf-header.typ
+    * рамка и прочие стили — ручной файл book_assets/styles/pdf-header.typ
       (--pdf-header <файл>). Пути к картинкам в Typst — от корня проекта
-      (`image("border.webp")`); абсолютные и выходящие за корень запрещены.
+      (`image("book_assets/frames/border.webp")`); абсолютные и выходящие
+      за корень запрещены.
+
+Все пути заданы переменными в tools/paths.py и при желании
+переопределяются переменными окружения (см. этот модуль).
 
 Запуск:
 
@@ -116,6 +128,19 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import (  # noqa: E402
+    BOOK_ASSETS_ROOT,
+    CHAPTERS_DIR,
+    MARKDOWN_DIR,
+    MERGE_DIR,
+    PREFACES_ROOT,
+    PROJECT_ROOT,
+    SOURCE_IMAGES_ROOT,
+    STYLES_ROOT,
+    frame_relpath,
+)
+
 # Консоль Windows по умолчанию не в UTF-8: символы «✓»/«✗» в отчёте
 # (и кириллица при перенаправлении вывода) вызывали UnicodeEncodeError
 # ДО создания PDF. Принудительно включаем UTF-8.
@@ -125,34 +150,22 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 
 
 # ============================================================
-# Пути проекта
+# Пути проекта (все — из tools/paths.py)
 # ============================================================
 
-# Папка noverl/
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-# AINovelEdit/output/
-MARKDOWN_DIR = PROJECT_ROOT / "AINovelEdit" / "output"
-
-# AINovelEdit/output/chapters/ — файлы глав (vNN-*.md)
-CHAPTERS_DIR = MARKDOWN_DIR / "chapters"
-
-MERGE_DIR = MARKDOWN_DIR / "merge"
-
-# images/
-IMAGES_ROOT = PROJECT_ROOT / "images"
+# image(...) в Typst указывается от корня проекта:
+SEPARATOR_FRAME = frame_relpath("separator.webp")
 
 # Папка с предисловиями переводчика (заполняются вручную).
-# Файл тома N: prefaces/vN.md — добавляется в начало смерженного тома
-# как отдельный блок. Скрипт его никогда не изменяет.
-PREFACES_ROOT = PROJECT_ROOT / "prefaces"
+# Файл тома N: book_assets/prefaces/vN.md — добавляется в начало
+# смерженного тома как отдельный блок. Скрипт его никогда не изменяет.
 
 # Послесловие с донатами (credits) — вшивается в КОНЕЦ тома при каждой
 # склейке. Ручной файл, скрипт его никогда не изменяет.
 CREDITS_PATH = PREFACES_ROOT / "credits.md"
 
-# Необязательный QR-код оплаты: если один из этих файлов лежит в prefaces/,
-# он добавляется в конец credits как картинка.
+# Необязательный QR-код оплаты: если один из этих файлов лежит в
+# book_assets/prefaces/, он добавляется в конец credits как картинка.
 DONATE_QR_STEMS = (
     "qr-donate",
     "donate-qr",
@@ -362,7 +375,8 @@ def find_preface(volume):
     """
     Возвращает путь к предисловию тома или None.
 
-    Ищется файл prefaces/v<N>.md (например, prefaces/v14.md).
+    Ищется файл book_assets/prefaces/v<N>.md
+    (например, book_assets/prefaces/v14.md).
     Файл заполняется вручную и скриптом не изменяется.
     """
 
@@ -381,7 +395,7 @@ def find_preface(volume):
 
 def extract_volume_title(preface_path):
     """
-    Извлекает название тома из файла prefaces/v<N>.md.
+    Извлекает название тома из файла book_assets/prefaces/v<N>.md.
 
     Ожидаемый формат:
 
@@ -480,11 +494,11 @@ def load_preface(
 
 def find_donate_qr():
     """
-    Необязательный QR-код оплаты в папке prefaces/:
+    Необязательный QR-код оплаты в папке book_assets/prefaces/:
 
-        prefaces/qr-donate.png
-        prefaces/donate-qr.png
-        prefaces/qr.png
+        book_assets/prefaces/qr-donate.png
+        book_assets/prefaces/donate-qr.png
+        book_assets/prefaces/qr.png
 
     Возвращает путь к первому найденному файлу или None.
     """
@@ -506,11 +520,11 @@ def find_donate_qr():
 
 def load_credits(markdown_output):
     """
-    Читает prefaces/credits.md (послесловие с донатами) и обрабатывает его
-    как обычный Markdown (block-маркеры удаляются, img-маркеры заменяются
-    изображениями).
+    Читает book_assets/prefaces/credits.md (послесловие с донатами) и
+    обрабатывает его как обычный Markdown (block-маркеры удаляются,
+    img-маркеры заменяются изображениями).
 
-    Если в prefaces/ лежит QR-код оплаты (см. find_donate_qr) и в тексте
+    Если в book_assets/prefaces/ лежит QR-код оплаты (см. find_donate_qr) и в тексте
     credits нет явного изображения — QR добавляется в конец как картинка.
 
     Возвращает (text, missing). text = None, если файла нет или он пустой.
@@ -606,9 +620,9 @@ def find_image(image_name):
 
     Изображение ищется в папке соответствующего тома:
 
-        images/v14/14-1.jpeg
-        images/v15/15-3.jpeg
-        images/v16/16-27.jpeg
+        source/images/v14/14-1.jpeg
+        source/images/v15/15-3.jpeg
+        source/images/v16/16-27.jpeg
     """
 
     match = re.fullmatch(
@@ -622,7 +636,7 @@ def find_image(image_name):
     image_volume = match.group(1)
 
     image_dir = (
-        IMAGES_ROOT
+        SOURCE_IMAGES_ROOT
         / f"v{image_volume}"
     )
 
@@ -661,14 +675,14 @@ def image_markdown_path(
     Например:
 
         Markdown:
-        AINovelEdit/output/14-merged.md
+        translation/output/14-merged.md
 
         Image:
-        images/v14/14-9.jpeg
+        source/images/v14/14-9.jpeg
 
     Получится:
 
-        ../../images/v14/14-9.jpeg
+        ../../source/images/v14/14-9.jpeg
     """
 
     return Path(
@@ -979,7 +993,9 @@ def _separator_typ_file(pdf_file):
 
     path = pdf_file.with_suffix(".separator.typ")
     path.write_text(
-        '#let horizontalrule = align(center, image("separator.webp", width: 2cm))\n',
+        '#let horizontalrule = align(center, image("{}", width: 2cm))\n'.format(
+            SEPARATOR_FRAME
+        ),
         encoding="utf-8",
     )
     return path
@@ -987,8 +1003,8 @@ def _separator_typ_file(pdf_file):
 
 def _resource_path(markdown_file):
     """
-    resource-path для pandoc: папка Markdown + корень images
-    (чтобы разрешались ссылки вида ../../images/v14/14-1.jpeg).
+    resource-path для pandoc: папка Markdown + корень source/images
+    (чтобы разрешались ссылки вида ../../source/images/v14/14-1.jpeg).
     """
 
     return os.pathsep.join(
@@ -997,7 +1013,7 @@ def _resource_path(markdown_file):
                 markdown_file.parent.resolve()
             ),
             str(
-                IMAGES_ROOT.resolve()
+                SOURCE_IMAGES_ROOT.resolve()
             ),
         ]
     )
@@ -1006,12 +1022,12 @@ def _resource_path(markdown_file):
 def find_pdf_header():
     """
     Ручной Typst-файл для тонкой настройки PDF (рамки, стили):
-    prefaces/pdf-header.typ. Подключается только для движка typst.
+    book_assets/styles/pdf-header.typ. Подключается только для typst.
     """
 
     candidates = [
-        PREFACES_ROOT / "pdf-header.typ",
-        PREFACES_ROOT / "pdf-header.typ.txt",
+        STYLES_ROOT / "pdf-header.typ",
+        STYLES_ROOT / "pdf-header.typ.txt",
     ]
 
     for candidate in candidates:
@@ -1151,7 +1167,7 @@ def _create_pdf_pandoc(
                 "Разрывы страниц (предисловие и главы): %d" % n_breaks
             )
 
-        # ручной файл стилей (рамки и пр.) — prefaces/pdf-header.typ
+        # ручной файл стилей (рамки и пр.) — book_assets/styles/pdf-header.typ
         if typst_header is None:
             typst_header = find_pdf_header()
 
@@ -1318,7 +1334,7 @@ def create_pdf(
         none     — PDF не создаётся.
 
     link_color — цвет ссылок; typst_header — ручной Typst-файл стилей
-    (prefaces/pdf-header.typ): рамки, фоны и прочие show/set-правила.
+    (book_assets/styles/pdf-header.typ): рамки, фоны и show/set-правила.
     """
 
     print()
@@ -1435,7 +1451,7 @@ def main():
         metavar="FILE",
         help=(
             "Typst-файл стилей PDF (рамки, фоны; только для движка typst). "
-            "По умолчанию используется prefaces/pdf-header.typ, если есть"
+            "По умолчанию book_assets/styles/pdf-header.typ, если есть"
         ),
     )
 
@@ -1446,7 +1462,7 @@ def main():
     )
 
     # --------------------------------------------------------
-    # Название тома из prefaces/v<N>.md
+    # Название тома из book_assets/prefaces/v<N>.md
     # --------------------------------------------------------
 
     preface_path = find_preface(volume)
@@ -1506,7 +1522,15 @@ def main():
         "Изображения:"
     )
     print(
-        f"  {IMAGES_ROOT}"
+        f"  {SOURCE_IMAGES_ROOT}"
+    )
+
+    print()
+    print(
+        "Ассеты книги:"
+    )
+    print(
+        f"  {BOOK_ASSETS_ROOT}"
     )
 
     if not MARKDOWN_DIR.exists():
@@ -1521,14 +1545,14 @@ def main():
 
         return 1
 
-    if not IMAGES_ROOT.exists():
+    if not SOURCE_IMAGES_ROOT.exists():
 
         print()
         print(
             "ОШИБКА: папка изображений не найдена:"
         )
         print(
-            f"  {IMAGES_ROOT}"
+            f"  {SOURCE_IMAGES_ROOT}"
         )
 
         return 1

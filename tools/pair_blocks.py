@@ -8,8 +8,8 @@ pair_blocks.py — один файл «output ↔ японский оригин�
 Инструмент складывает в ОДИН отдельный файл (в отдельную папку) две составляющие
 одной главы:
 
-  * то, что получилось в `AINovelEdit/output/chapters/<слаг>.md` (RU, результат работы),
-  * японский оригинал из `AINovelEdit/translates/ja/<слаг>.md` (JA).
+  * то, что получилось в `translation/output/chapters/<слаг>.md` (RU, результат работы),
+  * японский оригинал из `translation/pair_translates/ja/<слаг>.md` (JA).
 
 Файл собран блоками (`<!-- block: N -->`): внутри блока сначала JA-оригинал,
 сразу под ним — то, что получилось в output. Такой файл можно целиком отдать
@@ -27,7 +27,7 @@ pair_blocks.py — один файл «output ↔ японский оригин�
     python tools/pair_blocks.py --list              # какие главы доступны
     python tools/pair_blocks.py --self-test         # самопроверка
 
-    # опции: --project AINovelEdit  --out-dir pairs  --quiet
+    # опции: --project translation  --out-dir pairs  --quiet
 
 СОПОСТАВЛЕНИЕ БЛОКОВ
 ====================
@@ -235,7 +235,7 @@ def norm_slug(raw: str) -> str:
 
 def available_slugs(project: Path):
     out = {p.stem for p in (project / "output" / "chapters").glob("*.md")}
-    ja = {p.stem for p in (project / "translates" / "ja").glob("*.md")}
+    ja = {p.stem for p in (project / "pair_translates" / "ja").glob("*.md")}
     return sorted(out | ja), sorted(out & ja)
 
 
@@ -243,10 +243,19 @@ def available_slugs(project: Path):
 # Основной сценарий
 # ---------------------------------------------------------------------------
 
+def _display_path(path) -> str:
+    """Относительный путь от корня; на другом диске — как есть."""
+
+    try:
+        return os.path.relpath(path, ROOT)
+    except ValueError:
+        return str(path)
+
+
 def pair_chapter(slug, project: Path):
     """Собрать пары главы. -> (файл-текст, список заметок) или ValueError."""
     ru_path = project / "output" / "chapters" / (slug + ".md")
-    ja_path = project / "translates" / "ja" / (slug + ".md")
+    ja_path = project / "pair_translates" / "ja" / (slug + ".md")
     if not ru_path.exists():
         raise ValueError("нет файла output: %s" % ru_path)
     if not ja_path.exists():
@@ -272,8 +281,8 @@ def pair_chapter(slug, project: Path):
     pairs, notes = build_pairs(ru_blocks, ja_body, ja_blocks, ja_mk)
     notes = notes_head + notes
     text = render(slug,
-                  os.path.relpath(ru_path, ROOT), ru_title,
-                  os.path.relpath(ja_path, ROOT), ja_title,
+                  _display_path(ru_path), ru_title,
+                  _display_path(ja_path), ja_title,
                   pairs, notes)
     return text, notes, len(pairs)
 
@@ -326,7 +335,7 @@ def cmd_self_test(_args) -> int:
         root = Path(tmp)
         project = root / "proj"
         (project / "output" / "chapters").mkdir(parents=True)
-        (project / "translates" / "ja").mkdir(parents=True)
+        (project / "pair_translates" / "ja").mkdir(parents=True)
         out_ch = project / "output" / "chapters"
 
         ru = ("# Глава 1: тест\n\n"
@@ -336,7 +345,7 @@ def cmd_self_test(_args) -> int:
               "<!-- block: 1 -->\n\n一番目の発言。\n\n二番目の段落。\n\n"
               "<!-- block: 2 -->\n\n二番目のブロック。\n")
         (out_ch / "v9-ch01.md").write_text(ru, encoding="utf-8")
-        (project / "translates" / "ja" / "v9-ch01.md").write_text(ja,
+        (project / "pair_translates" / "ja" / "v9-ch01.md").write_text(ja,
                                                                    encoding="utf-8")
 
         text, notes, n = pair_chapter("v9-ch01", project)
@@ -358,7 +367,7 @@ def cmd_self_test(_args) -> int:
         # JA без маркеров блоков -> приблизительное выравнивание
         ja_plain = "# 第二章\n\n%s\n" % "\n\n".join(
             "日本の段落%d。" % i for i in range(1, 21))
-        (project / "translates" / "ja" / "v9-ch02.md").write_text(ja_plain,
+        (project / "pair_translates" / "ja" / "v9-ch02.md").write_text(ja_plain,
                                                                    encoding="utf-8")
         ru2 = ("# Глава 2\n\n<!-- block: 1 -->\n\n%s\n\n"
                "<!-- block: 2 -->\n\n%s\n" % ("A" * 100, "B" * 100))
@@ -377,7 +386,7 @@ def cmd_self_test(_args) -> int:
                "<!-- block: 2 -->\n\nЕщё RU.\n")
         ja3 = "# 第三章\n\n<!-- block: 1 -->\n\nJAだけ。\n"
         (out_ch / "v9-ch03.md").write_text(ru3, encoding="utf-8")
-        (project / "translates" / "ja" / "v9-ch03.md").write_text(ja3,
+        (project / "pair_translates" / "ja" / "v9-ch03.md").write_text(ja3,
                                                                    encoding="utf-8")
         text3, notes3, n3 = pair_chapter("v9-ch03", project)
         check("односторонний блок сохранён", n3 == 2)
@@ -397,7 +406,7 @@ def cmd_self_test(_args) -> int:
         # output без маркеров блоков + JA только с заголовком
         (out_ch / "v9-ch05.md").write_text(
             "# Послесловие\n\nАбзац один.\n\nАбзац два.\n", encoding="utf-8")
-        (project / "translates" / "ja" / "v9-ch05.md").write_text(
+        (project / "pair_translates" / "ja" / "v9-ch05.md").write_text(
             "# あとがき\n", encoding="utf-8")
         text5, notes5, n5 = pair_chapter("v9-ch05", project)
         check("output без маркеров: один блок", n5 == 1)
@@ -428,8 +437,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="слаг главы, например v6-ch03")
     ap.add_argument("--list", dest="list_mode", action="store_true",
                     help="показать доступные слаги и выйти")
-    ap.add_argument("--project", default=str(ROOT / "AINovelEdit"),
-                    help="каталог проекта (по умолчанию AINovelEdit)")
+    ap.add_argument("--project", default=str(ROOT / "translation"),
+                    help="каталог проекта (по умолчанию translation)")
     ap.add_argument("--out-dir", default=str(ROOT / "pairs"),
                     help="куда писать файл, если не задан --out "
                          "(по умолчанию <корень>/pairs)")

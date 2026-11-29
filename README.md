@@ -1,4 +1,4 @@
-# AINovelEdit — улучшение машинного RU-перевода новеллы
+# translation — улучшение машинного RU-перевода новеллы
 
 > **Инструкция для человека — [РУКОВОДСТВО.md](РУКОВОДСТВО.md) (от А до Я).**
 > Этот README — техническое описание проекта.
@@ -11,26 +11,38 @@
 
 ````text
 LICENSE.md                     # лицензия фан-перевода (некоммерческая; распространять свободно)
-prefaces/                        # предисловия переводчика (заполняются вручную)
-│   ├── vNN.md                   #   вмерживается в начало смерженного тома
-│   ├── credits.md               #   донатное послесловие — вшивается в КОНЕЦ тома
-│   ├── qr-donate.png            #   необязательный QR-код доната (в конец credits)
-│   └── pdf-header.typ           #   ручные Typst-стили PDF (рамка и пр.)
-AINovelEdit/
-├── .agents/skills/              # системные инструкции для Agent-IDE
-│   ├── novel-editor/            # роль и рабочий процесс
-│   ├── terminology-dictionary/  # правила словаря
-│   ├── self-review/             # проверка на галлюцинации
-│   ├── translation-audit/       # независимая сверка смысла с JA/EN
-│   ├── russian-prose-rules/     # правила русской прозы: речь, мысли, курсив
-│   ├── russian-humanizer/       # внешн. скилл (MIT): канцелярит, translationese,
-│   │                             #   AI-штампы → живой текст; references/ внутри
-│   ├── russian-grammar-control/ # морфология, согласование, управление,
-│   │                             #   залог и актанты (после редактуры)
-│   ├── russian-style-audit/     # финальный стилевой аудит: тавтология, повторы,
-│   │                             #   избыточность, коллокации, кальки
-│   ├── forms-of-address/        # обращения к персонажам (addresses.md)
-│   └── save-progress/           # поблочное сохранение
+source/                         # исходники и изображения (в git не коммитятся)
+│   ├── text/                    #   NN-ja.epub, NN-en.pdf, NN-ru.docx / NN-ru.md
+│   └── images/                  #   извлечённые иллюстрации: vNN/NN-K.ext
+book_assets/                    # ручные ассеты книги
+│   ├── prefaces/                #   предисловия переводчика (заполняются вручную)
+│   │   ├── vNN.md               #     вмерживается в начало смерженного тома
+│   │   ├── credits.md           #     донатное послесловие — в КОНЕЦ тома
+│   │   └── qr-donate.png        #     необязательный QR-код доната (изображения игнорируются git)
+│   ├── styles/                  #   ручные Typst-стили PDF
+│   │   └── pdf-header.typ       #     рамка и пр. (подключается автоматически)
+│   └── frames/                  #   рамки/орнаменты (border.webp, separator.webp; в git не коммитятся)
+tools/                          # скрипты подготовки данных и сборки тома
+│   ├── paths.py                 #   все пути проекта (переопределяются env-переменными)
+│   ├── merged_io.py             #   общий разбор merged (## Блок N) и блок-файлов
+│   └── completed.py             #   общий реестр завершённых томов (completed.md)
+.agents/skills/                  # системные инструкции для агента (корень репозитория)
+├── novel-editor/                # роль и рабочий процесс
+├── terminology-dictionary/      # правила словаря
+├── self-review/                 # проверка на галлюцинации
+├── translation-audit/           # независимая сверка смысла с JA/EN
+├── russian-prose-rules/         # правила русской прозы: речь, мысли, курсив
+├── russian-humanizer/           # внешн. скилл (MIT): канцелярит, translationese,
+│                                 #   AI-штампы → живой текст; references/ внутри
+├── russian-grammar-control/     # морфология, согласование, управление,
+│                                 #   залог и актанты (после редактуры)
+├── russian-style-audit/         # финальный стилевой аудит: тавтология, повторы,
+│                                 #   избыточность, коллокации, кальки
+├── semantic-audit-a/  semantic-audit-b/  pragmatic-audit/  semantic-analyzer/
+├── forms-of-address/            # обращения к персонажам (addresses.md)
+├── dispatcher/                  # оркестрация крупных задач
+└── save-progress/               # поблочное сохранение
+translation/
 ├── scripts/
 │   ├── save_block.py            # дозапись блоков в output/ (основная запись)
 │   ├── fix_block.py             # точечная замена блока (исправления по аудиту)
@@ -46,26 +58,26 @@ AINovelEdit/
 │   │                             #   реплики в кавычках (quotespeech), мысль
 │   │                             #   с нарративом (thoughtinline), искажения
 │   │                             #   имён (namespell) (разбор — russian-prose-rules)
-│   ├── merged_io.py            # общий разбор merged (## Блок N) и блок-файлов
-│   ├── completed.py            # реестр завершённых томов (completed.md)
 │   └── check_alignment.py       # сверка merged по смысловым блокам
-├── translates/                  # нормализованные данные (генерируются скриптом)
+├── pair_translates/                  # нормализованные данные (генерируются скриптом)
 │   ├── ja/  en/  ru/            # смысловые блоки (`<!-- block: N -->`), внутри —
 │   │                             # естественные абзацы языка; блок №N одинаков
 │   │                             # во всех языках
 │   └── _report/                 # отчёт + merged/ (зеркало output/)
 │                                 # + blocks/ (карта Block_ID → индексы абзацев)
 ├── output/                      # РЕЗУЛЬТАТ работы агента
-│   ├── _log/                    # журнал решений (удаления, сомнения, термины)
-│   ├── _audit/                  # отчёты аудита глав; _prefilter/ — выгрузки предфильтров
+│   ├── chapters/vNN-chYY.md     #   отредактированный текст глав
+│   └── merge/                   #   склеенные тома
+├── reports/                     # отчёты, журналы и реестр (рядом с output)
+│   ├── _audit/                  #   отчёты аудита; _prefilter/ — выгрузки предфильтров
 │   │                             #   _audit/sma/<chapter>/ — рабочий SMA (a/ b/ c/ analysis/)
-│   └── ...
+│   ├── _log/                    #   журнал решений (удаления, сомнения, термины)
+│   └── _dispatch/               #   реестр оркестратора (ledger.json, TASKS.md)
 ├── legacy/                      # ВЫНЕСЕННЫЙ legacy-код (НЕ в pipeline)
 │   └── semantic-audit-auto/     # автоматический semantic audit — НЕ реализован,
 │                                 #   НЕ поддерживается; см. LEGACY.md
 ├── completed.md                 # реестр завершённых томов (источник истины; read-only)
-├── AINovelEdit/
-│   └── «Vote on Agreement (arhive).md»  # исторический архив обсуждений
+├── «Vote on Agreement (arhive).md»  # исторический архив обсуждений
 │                                     #   терминов (baka-tsuki, 2012) — ссылка
 │                                     #   добавлена в dictionary.md; readonly
 │                                     #   (chmod 444 + pre-commit hook +
@@ -76,7 +88,7 @@ AINovelEdit/
 ### Архитектура
 
 Слои обработки и порядок их применения описаны для агента в
-[AINovelEdit/AGENTS.md](AINovelEdit/AGENTS.md) (раздел «Порядок обработки»):
+[translation/AGENTS.md](translation/AGENTS.md) (раздел «Порядок обработки»):
 
 
 ### Структура аудита
@@ -131,7 +143,7 @@ FINAL AUDIT
 Задачи в свободной формулировке («проверь том 3 целиком», «проверь главы
 5–7», «продолжи перевод с последней завершённой главы», «что не переведено»)
 исполняются агентом-оркестратором через скилл
-`AINovelEdit/.agents/skills/dispatcher/SKILL.md` и скрипт
+`.agents/skills/dispatcher/SKILL.md` и скрипт
 `tools/dispatch.py`:
 
 ```text
@@ -145,7 +157,7 @@ python tools/dispatch.py resume T-0001-S1     # продолжить прерв�
 python tools/dispatch.py pending | list | show T-0001 | close T-0001
 ```
 
-Реестр `AINovelEdit/output/_dispatch/ledger.json` (+ сводка `TASKS.md`)
+Реестр `translation/reports/_dispatch/ledger.json` (+ сводка `TASKS.md`)
 фиксирует каждую попытку запуска и переживает компактизацию контекста:
 агент не полагается на память о том, кто из субагентов завершил работу.
 Обрыв сессии субагента — норма: `recover` помечает прерванное по фактам на
@@ -158,7 +170,7 @@ python tools/dispatch.py pending | list | show T-0001 | close T-0001
 
 Рабочая архитектура смыслового аудита — **независимые Pragmatic/Semantic
 Audit A, B и C → Semantic Analyzer A+B+C**, результаты в
-`output/_audit/sma/<chapter>/{a,b,c,analysis}/` (запуск промптов —
+`reports/_audit/sma/<chapter>/{a,b,c,analysis}/` (запуск промптов —
 `tools/agent_workflow.py`):
 
 ```text
@@ -178,10 +190,10 @@ implied meaning (японские частицы и прагматические
 `sources.a` / `sources.b` / `sources.c`.
 
 Автоматический (orchestrator) контур смыслового аудита вынесен в
-[`AINovelEdit/legacy/semantic-audit-auto/`](AINovelEdit/legacy/semantic-audit-auto/LEGACY.md)
+[`translation/legacy/semantic-audit-auto/`](translation/legacy/semantic-audit-auto/LEGACY.md)
 со статусом **НЕ РЕАЛИЗОВАН / НЕ ПОДДЕРЖИВАЕТСЯ** (`run_semantic_audit.py`,
 `merge_findings.py`, `verify_findings.py`, скилл `verifier`). Он использует
-устаревшую flat-раскладку `output/_audit/<chapter>-sma-*` и не входит в
+устаревшую flat-раскладку `reports/_audit/<chapter>-sma-*` и не входит в
 текущий pipeline.
 
 ### Архитектура
@@ -234,7 +246,7 @@ implied meaning (японские частицы и прагматические
 
 ## Подготовка данных (вне проекта)
 
-Сырые файлы кладутся в `../origs/` как `<том>-ja.epub`, `<том>-en.pdf` и
+Сырые файлы кладутся в `source/text/` как `<том>-ja.epub`, `<том>-en.pdf` и
 RU-источник: `<том>-ru.docx` **или** `<том>-ru.md` (уже правленный перевод в
 markdown — приоритет у docx, если лежат оба). Для RU-md: абзацы разделяются
 пустой строкой, главы — заголовками `# Глава N: ...`; переносы строк внутри
@@ -256,7 +268,7 @@ python tools/normalize.py --volume 15
 「一万」 ↔ «10,000»), поэтому блок №N в JA, EN и RU — одна и та же
 микросцена, а абзацы внутри блока могут не совпадать по числу и границам.
 
-Завершённые тома (см. `AINovelEdit/completed.md`) нормализовать повторно
+Завершённые тома (см. `translation/completed.md`) нормализовать повторно
 нельзя — скрипт откажется; они служат источником истины по терминологии.
 
 ## Склейка тома и предисловие переводчика
@@ -267,12 +279,12 @@ python tools/normalize.py --volume 15
 python tools/merge_volume.py --volume 14
 ```
 
-Берутся все файлы `AINovelEdit/output/v<NN>-*.md`: главы (`vNN-chNN.md`
+Берутся все файлы `translation/output/v<NN>-*.md`: главы (`vNN-chNN.md`
 по номеру), затем `vNN-epilogue.md` (эпилог), `vNN-afterword.md`
 (послесловие) и прочие служебные секции, если они есть.
 
-Результат: `AINovelEdit/output/merge/Том <NN> — <Название тома>.md`
-и `.pdf` (название тома — из `prefaces/v<NN>.md`).
+Результат: `translation/output/merge/Том <NN> — <Название тома>.md`
+и `.pdf` (название тома — из `book_assets/prefaces/v<NN>.md`).
 
 PDF собирается автоматически: если установлен LaTeX/Typst-движок
 (`typst` / `xelatex` / `lualatex` / `pdflatex`) — через `pandoc`, иначе
@@ -284,25 +296,25 @@ PDF (кириллица и изображения обрабатываются �
 Оформление PDF:
 
 - `--pdf-link-color "#1f4e79"` — цвет ссылок (typst и браузер);
-- `prefaces/pdf-header.typ` — ручной Typst-файл стилей (рамка из уголков на
-  каждой странице и т. п.); подключается автоматически, путь к картинке —
-  от корня проекта (`image("border.webp")`);
+- `book_assets/styles/pdf-header.typ` — ручной Typst-файл стилей (рамка из
+  уголков на каждой странице и т. п.); подключается автоматически, путь
+  к картинке — от корня проекта (`image("book_assets/frames/border.webp")`);
 - разрывы страниц — автоматически: предисловие на отдельной странице,
   каждая глава с новой страницы (typst — вставкой `#pagebreak()`, браузер —
   правилами CSS).
 
-Предисловие переводчика хранится отдельным файлом `prefaces/vNN.md`
+Предисловие переводчика хранится отдельным файлом `book_assets/prefaces/vNN.md`
 (заполняется **вручную**: версия перевода, ссылка на репозиторий, ссылка
 на переводчика, дата последнего редакта) и при склейке вставляется **первым
 блоком**, отделяясь горизонтальной чертой. Скрипт предисловие не изменяет;
 если файла нет — том собирается без него.
 
-Донатное послесловие хранится в `prefaces/credits.md` (заполняется
+Донатное послесловие хранится в `book_assets/prefaces/credits.md` (заполняется
 **вручную**: почему перевод бесплатный, где поддержать — прямая ссылка
 на страницу доната и резервный телеграм-канал) и при склейке вставляется
 **последним блоком** — после всех глав, эпилога и послесловия автора.
 Если файла нет — том собирается без него (с уведомлением в консоли).
-Необязательный QR-код оплаты `prefaces/qr-donate.png` (или `donate-qr.png`,
+Необязательный QR-код оплаты `book_assets/prefaces/qr-donate.png` (или `donate-qr.png`,
 `qr.png`) добавляется в конец credits картинкой, если в тексте credits нет
 явного изображения.
 
@@ -318,7 +330,7 @@ python tools/pair_blocks.py --self-test # самопроверка на врем
 ```
 
 Файл пишется в отдельную папку `pairs/` (`--out-dir`, `--out` — свой путь);
-исходники `output/` и `translates/ja/` не изменяются. Внутри файла блоки:
+исходники `output/` и `pair_translates/ja/` не изменяются. Внутри файла блоки:
 
 ```text
 <!-- block: N -->
@@ -338,7 +350,7 @@ python tools/pair_blocks.py --self-test # самопроверка на врем
 не режется и не переписывается. Главы без японского оригинала (`v*-ch00`)
 дают ошибку с подсказкой `--list`.
 
-Открыть `AINovelEdit/` в Agent-IDE и дать задачу. Промпты для конкретных
+Открыть `translation/` в Agent-IDE и дать задачу. Промпты для конкретных
 томов, глав и режимов (первый запуск, продолжение, аудиты, обработка
 блока, разбор решений пользователя по OPEN / DEFERRED и PROVISIONAL)
 генерирует `tools/agent_workflow.py` — он сам подставляет
@@ -357,5 +369,5 @@ Auditor A → Auditor B → Pragmatic Auditor C → Фаза 1 (blind) → Фа�
 в нескольких терминалах не затирают чужие задания, а запись атомарная).
 
 Правила работы агента (блоки, журнал решений, маркеры, порядок слоёв)
-описаны в [AINovelEdit/AGENTS.md](AINovelEdit/AGENTS.md).
+описаны в [translation/AGENTS.md](translation/AGENTS.md).
 Пустые JA-строки в середине файла — место, где JA-абзац не нашёл пары.

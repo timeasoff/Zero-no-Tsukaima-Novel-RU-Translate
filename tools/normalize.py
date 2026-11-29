@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 normalize.py — нормализация сырых исходников тома (JA epub / EN pdf / RU docx)
-в markdown-файлы проекта AINovelEdit, выровненные по СМЫСЛОВЫМ БЛОКАМ.
+в markdown-файлы проекта translation, выровненные по СМЫСЛОВЫМ БЛОКАМ.
 
 Смысловой блок (микросцена) — кластер соседних абзацев, объединённых одним
 действием/говорящим (реплика + атрибуция, диалоговая пара). Блоки нумеруются
@@ -12,11 +12,14 @@ normalize.py — нормализация сырых исходников том
 
 Внутри блока абзацы языка могут не совпадать по числу и границам — это норма.
 
-Завершённые тома (см. AINovelEdit/completed.md) не нормализуются повторно.
+Завершённые тома (см. translation/completed.md) не нормализуются повторно.
 
-Использование (из корня репозитория, где лежат origs/ и AINovelEdit/):
+Использование (из корня репозитория, где лежат source/ и translation/):
     python tools/normalize.py --volume 15
     python tools/normalize.py --volume 15 --out tmp_test   # не трогать проект
+
+Исходники берутся из source/text/ (переопределяется в tools/paths.py
+переменной NOVEL_SOURCE_TEXT или ключом --source).
 """
 import argparse
 import os
@@ -30,6 +33,7 @@ from pathlib import Path
 import pymupdf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import PAIR_TRANSLATES_ROOT, SOURCE_TEXT_ROOT, TRANSLATION_ROOT  # noqa: E402
 import semantic_blocks as sb  # noqa: E402
 
 KANJI_DIGITS = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
@@ -818,8 +822,8 @@ def read_ed_ru(path):
     """ED_RU из `output/<имя>.md`: {номер блока: текст}.
 
     Нужен, чтобы повторная нормализация не затирала отредактированный
-    перевод в `translates/_report/merged/` (merged — зеркало output/;
-    формат блок-файла — см. `scripts/merged_io.read_source_blocks`).
+    перевод в `pair_translates/_report/merged/` (merged — зеркало output/;
+    формат блок-файла — см. `tools/merged_io.read_source_blocks`).
     Если файла нет (глава ещё не обработана) — пусто, поле будет «—»."""
     p = Path(path)
     if not p.exists():
@@ -888,10 +892,16 @@ def write_blocks_json(path, slug, ja, en, ru, glossary, blocks):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--volume", type=int, required=True)
-    ap.add_argument("--origs", default="origs")
-    ap.add_argument("--project", default="AINovelEdit")
+    ap.add_argument(
+        "--source", "--origs", dest="source",
+        default=str(SOURCE_TEXT_ROOT),
+        help="папка исходников NN-ja.epub/NN-en.pdf/NN-ru.docx "
+             "(по умолчанию source/text/, см. tools/paths.py)",
+    )
+    ap.add_argument("--project", default=str(TRANSLATION_ROOT))
     ap.add_argument("--out", default=None,
-                    help="куда писать translates/ (по умолчанию <project>/translates)")
+                    help="куда писать языковые блоки "
+                         "(по умолчанию pair_translates/, см. tools/paths.py)")
     ap.add_argument("--glossary", default=None,
                     help="путь к dictionary.md (по умолчанию <project>/dictionary.md)")
     ap.add_argument("--narr-max", type=int, default=150,
@@ -904,9 +914,9 @@ def main():
                     help="вес словарных/числовых якорей при выравнивании блоков")
     args = ap.parse_args()
 
-    origs = Path(args.origs)
+    source_root = Path(args.source)
     project = Path(args.project)
-    out_base = Path(args.out) if args.out else project / "translates"
+    out_base = Path(args.out) if args.out else PAIR_TRANSLATES_ROOT
     glossary_path = (Path(args.glossary) if args.glossary
                      else project / "dictionary.md")
     glossary = sb.load_glossary(glossary_path)
@@ -915,7 +925,7 @@ def main():
               "max_chars": args.max_chars, "anchor_w": args.anchor_w}
 
     # завершённые тома не нормализуются повторно (источник истины, заморожены)
-    sys.path.insert(0, str(project / "scripts"))
+    # общий реестр лежит в tools/ рядом с этим скриптом
     try:
         import completed
         if completed.is_frozen(vol, project / "completed.md"):
@@ -925,8 +935,8 @@ def main():
     except ImportError:
         pass
 
-    ru_docx = origs / ("%d-ru.docx" % vol)
-    ru_md = origs / ("%d-ru.md" % vol)
+    ru_docx = source_root / ("%d-ru.docx" % vol)
+    ru_md = source_root / ("%d-ru.md" % vol)
     if ru_docx.exists():
         ru_src = (ru_docx, extract_ru)
     elif ru_md.exists():
@@ -934,8 +944,8 @@ def main():
     else:
         raise SystemExit("Не найден RU-файл: %s (docx) или %s (md)" % (ru_docx, ru_md))
     sources = {
-        "ja": (origs / ("%d-ja.epub" % vol), extract_ja),
-        "en": (origs / ("%d-en.pdf" % vol), extract_en),
+        "ja": (source_root / ("%d-ja.epub" % vol), extract_ja),
+        "en": (source_root / ("%d-en.pdf" % vol), extract_en),
         "ru": ru_src,
     }
     all_langs = {}
@@ -962,7 +972,7 @@ def main():
 
     print("Режим смысловых блоков; словарь: %d терминов" % len(glossary))
     report = ["# Отчёт смысловых блоков — том %d" % vol, ""]
-    report.append("Единица — смысловой блок (микросцена). translates/* и merged/ "
+    report.append("Единица — смысловой блок (микросцена). pair_translates/* и merged/ "
                   "разбиты по блокам (`<!-- block: N -->` / `## Блок N`); "
                   "абзацы внутри блока могут не совпадать по числу и границам.")
     report.append("")

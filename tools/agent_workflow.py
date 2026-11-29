@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Оркестратор рабочего процесса AI-агента проекта AINovelEdit.
+Оркестратор рабочего процесса AI-агента проекта translation.
 
 Внутри два независимых раздела:
 PROMPTS — LLM-промпты (PromptInfo): генерация готового задания агенту,
@@ -30,7 +30,7 @@ ACTIONS — технические действия оркестратора (Ac
 - режим обработки одного блока;
 - режим поиска пропущенных отрывков (GAP-аудит) — LEGACY/DEPRECATED,
   из активного меню убран (см. prompt_gap_audit); поиск пропусков выполняет
-  AINovelEdit/scripts/omission_precheck.py;
+  translation/scripts/omission_precheck.py;
 - разбор решений пользователя (OPEN / DEFERRED, PROVISIONAL);
 - подробное описание режима перед подтверждением;
 - независимый смысловой аудит (SMA): отдельные режимы Auditor A, Auditor B,
@@ -38,7 +38,7 @@ ACTIONS — технические действия оркестратора (Ac
   фазах — «Фаза 1 (blind)» (только JA + RU + контекст, без evidence) и
   «Фаза 2 (evidence review)» (A/B/C + omission pre-check) — (уникальный
   audit_run_id на каждый запуск, изоляция запусков, результаты внутри
-  output/_audit/sma/<chapter>/<a|b|c|analysis|precheck>/); Фаза 2 адресует
+  reports/_audit/sma/<chapter>/<a|b|c|analysis|precheck>/); Фаза 2 адресует
   слепой вывод Фазы 1 конкретным файлом (при нескольких прогонах — самый
   свежий) и фиксирует выбранный файл в inputs.phase1 результата;
 - автоматическое копирование готового промпта в буфер обмена;
@@ -51,14 +51,14 @@ ACTIONS — технические действия оркестратора (Ac
   запись атомарная (tmp + os.replace), прерывание не оставляет
   обрезанный файл;
 - ACTIONS оркестратора: Omission Pre-check — детерминированная проверка
-  пропусков перед A/B/C (запускает AINovelEdit/scripts/omission_precheck.py;
+  пропусков перед A/B/C (запускает translation/scripts/omission_precheck.py;
   не является LLM-аудитом и не изменяет перевод).
 - ДИСПЕТЧЕР КРУПНЫХ ЗАДАЧ (новый уровень оркестрации): свободная задача
   пользователя («проверь том 3 целиком», «продолжи перевод», «что не
   переведено») разбивается агентом-оркестратором автоматически — см.
-  tools/dispatch.py и скилл AINovelEdit/.agents/skills/dispatcher/SKILL.md.
+  tools/dispatch.py и скилл .agents/skills/dispatcher/SKILL.md.
   Диспетчер переиспользует генераторы промптов ЭТОГО файла, ведёт реестр
-  запусков субагентов (output/_dispatch/ledger.json), проверяет
+  запусков субагентов (reports/_dispatch/ledger.json), проверяет
   завершённость по файлам и продолжает оборванные субагенты (resume).
   Ручной запуск меню ниже остаётся доступным, но не обязателен.
 Запускать из корня проекта:
@@ -80,11 +80,22 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import (  # noqa: E402
+    AUDIT_ROOT,
+    CHAPTERS_DIR,
+    LOG_ROOT,
+    MERGED_ROOT,
+    PAIR_TRANSLATES_ROOT,
+    PREFILTER_ROOT,
+    SKILLS_ROOT,
+    TRANSLATION_ROOT,
+)
+
 # ============================================================================
 # КОНСТАНТЫ
 # ============================================================================
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AINOVELEDIT = os.path.join(ROOT, "AINovelEdit")
 TERMINAL_WIDTH = 78
 # Готовые промпт-инструкции складываются в отдельную папку
 # <PROJECT_ROOT>/agent_prompts/, а не в корень проекта: файлов много
@@ -181,48 +192,45 @@ class Chapter:
 
     @property
     def file_name(self) -> str:
-        # Файлы глав в проекте — без ведущего нуля (v2-ch06.md): translates/,
+        # Файлы глав в проекте — без ведущего нуля (v2-ch06.md): pair_translates/,
         # output/, merged/, _prefilter/. «v02» остаётся идентификатором тома
         # в заголовках и в отчётах полного аудита.
         return f"{self.volume_file_id}-{self.chapter_id}.md"
 
     @property
     def output_path(self) -> str:
-        return os.path.join(AINOVELEDIT, "output", "chapters", self.file_name)
+        return str(CHAPTERS_DIR / self.file_name)
 
     @property
     def log_path(self) -> str:
-        return os.path.join(AINOVELEDIT, "output", "_log",
-                            f"{self.volume_file_id}-log.md")
+        return str(LOG_ROOT / f"{self.volume_file_id}-log.md")
 
     @property
     def audit_path(self) -> str:
         # Отчёты аудита: том 2 ведётся как v02-chYY.md (шаблон AGENTS.md
         # «vXX-chYY»), том 1 — как v1-chYY.md. Если существует вариант без
         # ведущего нуля (и vNN-варианта нет) — берём его; новый файл — по vNN.
-        padded = os.path.join(AINOVELEDIT, "output", "_audit",
-                              f"{self.volume_id}-{self.chapter_id}.md")
-        plain = os.path.join(AINOVELEDIT, "output", "_audit",
-                             f"{self.volume_file_id}-{self.chapter_id}.md")
+        padded = str(AUDIT_ROOT / f"{self.volume_id}-{self.chapter_id}.md")
+        plain = str(AUDIT_ROOT / f"{self.volume_file_id}-{self.chapter_id}.md")
         if os.path.exists(plain) and not os.path.exists(padded):
             return plain
         return padded
 
     @property
     def ja_path(self) -> str:
-        return os.path.join(AINOVELEDIT, "translates", "ja", self.file_name)
+        return str(PAIR_TRANSLATES_ROOT / "ja" / self.file_name)
 
     @property
     def en_path(self) -> str:
-        return os.path.join(AINOVELEDIT, "translates", "en", self.file_name)
+        return str(PAIR_TRANSLATES_ROOT / "en" / self.file_name)
 
     @property
     def merged_path(self) -> str:
-        return os.path.join(AINOVELEDIT, "translates", "_report", "merged", self.file_name)
+        return str(MERGED_ROOT / self.file_name)
 
     @property
     def ru_path(self) -> str:
-        return os.path.join(AINOVELEDIT, "translates", "ru", self.file_name)
+        return str(PAIR_TRANSLATES_ROOT / "ru" / self.file_name)
 
 # ============================================================================
 # ВВОД И НАВИГАЦИЯ
@@ -302,14 +310,14 @@ def project_context(ch: Chapter) -> str:
     """
     return f"""
 КОНТЕКСТ ПРОЕКТА
-Проект: AINovelEdit
+Проект: translation
 Том: {ch.volume_id}
 Глава: {ch.chapter_id}
 Идентификатор главы: {ch.chapter_id_full}
 Корень проекта:
-{AINOVELEDIT}
+{TRANSLATION_ROOT}
 Основные инструкции агента:
-{os.path.join(AINOVELEDIT, "AGENTS.md")}
+{os.path.join(TRANSLATION_ROOT, "AGENTS.md")}
 Японский оригинал:
 {ch.ja_path}
 Английский текст:
@@ -319,11 +327,11 @@ def project_context(ch: Chapter) -> str:
 Трёхъязычное зеркало (JA/EN/RU/ED_RU по смысловым блокам):
 {ch.merged_path}
 Словарь терминов:
-{os.path.join(AINOVELEDIT, "dictionary.md")}
+{os.path.join(TRANSLATION_ROOT, "dictionary.md")}
 Справочник обращений:
-{os.path.join(AINOVELEDIT, "addresses.md")}
+{os.path.join(TRANSLATION_ROOT, "addresses.md")}
 Завершённые тома (источник истины при расхождениях, read-only):
-{os.path.join(AINOVELEDIT, "completed.md")}
+{os.path.join(TRANSLATION_ROOT, "completed.md")}
 Текущий результат:
 {ch.output_path}
 Лог:
@@ -369,9 +377,9 @@ merged, отчёты, журнал, префильтры, эвиденс). Ко�
 # C НЕ является третьим универсальным semantic auditor: A закрывает
 # микро-семантику, B — макро-семантику и логику, C — только прагматику
 # (коммуникативный акт, подтекст, коммуникативную силу реплики).
-SMA_AUDIT_DIR = "_audit"                  # output/_audit/
-SMA_DIR_NAME = "sma"                      # output/_audit/sma/
-SMA_REL_ROOT = f"output/{SMA_AUDIT_DIR}/{SMA_DIR_NAME}"
+SMA_AUDIT_DIR = "_audit"                  # reports/_audit/
+SMA_DIR_NAME = "sma"                      # reports/_audit/sma/
+SMA_REL_ROOT = f"reports/{SMA_AUDIT_DIR}/{SMA_DIR_NAME}"
 # Каноническая раскладка каталогов главы (storage):
 #   a/        evidence Auditor A
 #   b/        evidence Auditor B
@@ -445,11 +453,10 @@ def sma_chapter_id(ch: Chapter) -> str:
 
 def sma_chapter_dir(ch: Chapter, kind: str) -> str:
     """Абсолютный путь каталога результатов одного типа для этой главы."""
-    return os.path.join(AINOVELEDIT, "output", SMA_AUDIT_DIR, SMA_DIR_NAME,
-                        sma_chapter_id(ch), kind)
+    return str(AUDIT_ROOT / SMA_DIR_NAME / sma_chapter_id(ch) / kind)
 
 def sma_result_rel_path(ch: Chapter, kind: str, run_id: str, ext: str = "json") -> str:
-    """Путь результата относительно корня AINovelEdit (прямые слэши)."""
+    """Путь результата относительно корня translation (прямые слэши)."""
     return f"{SMA_REL_ROOT}/{sma_chapter_id(ch)}/{kind}/{run_id}.{ext}"
 
 def sma_result_abs_path(ch: Chapter, kind: str, run_id: str, ext: str = "json") -> str:
@@ -577,7 +584,7 @@ def _sma_phase1_order_selftest() -> bool:
                                        "c.phase1.json", "b.phase1.json"]
 
 def sma_precheck_rel_path(ch: Chapter) -> str:
-    """Путь evidence Omission Pre-check относительно корня AINovelEdit."""
+    """Путь evidence Omission Pre-check относительно корня translation."""
     return (f"{SMA_REL_ROOT}/{sma_chapter_id(ch)}/{SMA_PRECHECK_KIND}/"
             f"{SMA_PRECHECK_FILE}")
 
@@ -596,10 +603,10 @@ def sma_phase1_rel_path(ch: Chapter, phase1_id: str) -> str:
 
 
 def _load_merged_io():
-    """Ленивый импорт scripts/merged_io.py (общий разбор блок-файлов)."""
-    scripts_dir = os.path.join(AINOVELEDIT, "scripts")
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
+    """Ленивый импорт tools/merged_io.py (общий разбор блок-файлов)."""
+    tools_dir = os.path.dirname(os.path.abspath(__file__))
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
     try:
         import merged_io  # type: ignore
     except Exception:
@@ -609,7 +616,7 @@ def _load_merged_io():
 def sma_block_inventory(ch: Chapter) -> tuple[list[int], list[int]]:
     """Номера смысловых блоков JA и текущего RU (пустые — если разбор недоступен).
 
-    Переиспользует существующий scripts/merged_io.py вместо собственного
+    Переиспользует общий tools/merged_io.py вместо собственного
     разбора маркеров ``<!-- block: N -->``.
     """
     merged_io = _load_merged_io()
@@ -631,7 +638,7 @@ def semantic_audit_context(ch: Chapter) -> str:
     словарь, AGENTS.md и прочие пути проекта. Аудитору нужны только JA,
     текущий RU, EN (вспомогательная опора) и зеркало блоков для соседнего
     контекста. Сведения о путях старых результатов отсутствуют намеренно —
-    архитектурно аудитору не нужен доступ к каталогу output/_audit/sma/.
+    архитектурно аудитору не нужен доступ к каталогу reports/_audit/sma/.
     """
     ja_blocks, ru_blocks = sma_block_inventory(ch)
     if ja_blocks:
@@ -642,7 +649,7 @@ def semantic_audit_context(ch: Chapter) -> str:
     else:
         block_info = "Нумерация блоков — по маркерам <!-- block: N --> в файлах."
     return f"""КОНТЕКСТ СМЫСЛОВОГО АУДИТА
-Проект: AINovelEdit
+Проект: translation
 Глава: {sma_chapter_id(ch)}
 Японский оригинал (JA — основной смысловой источник):
 {ch.ja_path}
@@ -702,7 +709,7 @@ def prompt_first_launch(ch: Chapter) -> str:
 фаза работы.
 Подготовительный этап (выполни и сразу переходи к исполнению):
 1. Прочитай AGENTS.md.
-2. Изучи структуру AINovelEdit.
+2. Изучи структуру translation.
 3. Проверь существующие skills.
 4. Изучи словарь терминов.
 5. Проверь исходные JA / EN / RU файлы главы.
@@ -812,9 +819,9 @@ PRESERVED — ... / USER DECISION / ???); обнаружение сигнала 
 output-файл напрямую); при необходимости сравнить ревизии — drift_scan.py;
 при подозрении на пропуски прогони детерминированный pre-check
 scripts/omission_precheck.py (его evidence для Analyzer —
-output/_audit/sma/<chapter>/precheck/); старый режим «GAP-аудит»
+reports/_audit/sma/<chapter>/precheck/); старый режим «GAP-аудит»
 — LEGACY и в меню недоступен.
-В конце сформируй итоговый отчёт в output/_audit/vXX-chYY.md:
+В конце сформируй итоговый отчёт в reports/_audit/vXX-chYY.md:
 GRAMMAR, STYLE, FORMAT (и DRIFT при сравнении веток) — с судьбой каждого кандидата
 format_scan.py (FIXED / FALSE POSITIVE / PRESERVED — … / USER DECISION / ???).
 """.strip()
@@ -916,7 +923,7 @@ CANDIDATE) и disposition по модели AGENTS.md: FIXED / FALSE POSITIVE /
 PRESERVED — FUNCTIONAL / PRESERVED — JA/EN / PRESERVED — CHARACTER VOICE /
 ACCEPTABLE ADAPTATION / USER DECISION / ???. Формулировка
 «все кандидаты разобраны» без судьбы каждого кандидата запрещена.
-Отчёт — в output/_audit/vXX-chYY.md, раздел «## Стилевой контроль»,
+Отчёт — в reports/_audit/vXX-chYY.md, раздел «## Стилевой контроль»,
 плюс сводка STYLE AUDIT в финальном аудите главы.
 """.strip()
 
@@ -1056,7 +1063,7 @@ def prompt_resolve_decisions(ch: Chapter) -> str:
 {project_context(ch)}
 РЕЖИМ: РЕШЕНИЯ ПОЛЬЗОВАТЕЛЯ — OPEN (DEFERRED) И PROVISIONAL
 Пользователь даёт решения по ранее отложенным вопросам (реестр
-«Отложенные вопросы (OPEN / DEFERRED)» в output/_audit/) и/или по
+«Отложенные вопросы (OPEN / DEFERRED)» в reports/_audit/) и/или по
 временным значениям словаря (записи PROVISIONAL в dictionary.md и
 журнале). Нужно не переписать вопрос, а применить решение: в одном
 проходе найти ВСЕ места, где встречается затронутое сомнение или
@@ -1070,7 +1077,7 @@ PROVISIONAL → REJECTED → REPLACE ALL AFFECTED OCCURRENCES).
 отдельно: что разрешено, что запрещено, к чему относится
 (одна глава / правило проекта / термин словаря).
 - Сверь пункты с реестрами OPEN / DEFERRED и списками PROVISIONAL
-в output/_audit/ и output/_log/.
+в reports/_audit/ и reports/_log/.
 - Решение должно быть однозначным. Если формулировку можно понять
 двояко — задай один конкретный вопрос и до ответа текст не меняй.
 2. СОСТАВИТЬ ПОЛНЫЙ СПИСОК ЗАТРОНУТЫХ МЕСТ
@@ -1078,8 +1085,8 @@ PROVISIONAL → REJECTED → REPLACE ALL AFFECTED OCCURRENCES).
 Проверь весь том, а не только текущий файл:
 - output/chapters/*.md — все главы тома;
 - dictionary.md, addresses.md;
-- output/_audit/*.md и output/_log/vNN-log.md — реестры и записи;
-- translates/ru и translates/_report/merged — для обновления зеркала.
+- reports/_audit/*.md и reports/_log/vNN-log.md — реестры и записи;
+- pair_translates/ru и pair_translates/_report/merged — для обновления зеркала.
 Перечисли найденные файлы и номера блоков ДО правки: решение
 применяется ко всем местам сразу, а не к одному.
 3. ПРИМЕНИТЬ
@@ -1091,7 +1098,7 @@ PROVISIONAL → REJECTED → REPLACE ALL AFFECTED OCCURRENCES).
 её не переносить; абзацы внутри блока можно перестраивать, сохраняя
 смысл JA. Сверка — scripts/check_alignment.py.
 - Расхождения терминов/имён/обращений с завершёнными томами
-(AINovelEdit/completed.md) фиксируй в отчёте, но решай в пользу формы
+(translation/completed.md) фиксируй в отчёте, но решай в пользу формы
 из завершённого тома; исключение — ручная правка пользователем в
 dictionary.md.
 - Если решение подтверждает текущий текст («оставить как есть») —
@@ -1103,7 +1110,7 @@ CLOSED (оставлено как есть, но решение пользова
 - dictionary.md: при подтверждении — PROVISIONAL → канон (снять
 пометку, дописать «решение пользователя»); при отклонении —
 форму заменить во всех местах, запись привести к новой.
-- Журнал (output/_log/vNN-log.md): отдельная запись на каждый
+- Журнал (reports/_log/vNN-log.md): отдельная запись на каждый
 пункт — решение, затронутые файлы, блоки, что именно изменено.
 - Если решение касается правила, а не отдельного текста, — отметь,
 нужно ли обновить AGENTS.md, скиллы или dictionary.md.
@@ -1121,7 +1128,7 @@ CLOSED (оставлено как есть, но решение пользова
 - записывать неподтверждённую форму как канон словаря;
 - считать вопрос закрытым по факту правки без записи в реестре
 и журнале.
-Отчёт: обновлённые реестры в output/_audit/ и запись в журнале;
+Отчёт: обновлённые реестры в reports/_audit/ и запись в журнале;
 при распространении решения на другие главы перечислить их отдельно.
 """.strip()
 
@@ -1132,7 +1139,7 @@ def prompt_gap_audit(ch: Chapter) -> str:
     # использоваться как рабочий способ поиска omission. Сейчас пропуски
     # ищет общий детерминированный слой:
     #
-    #     JA + RU → Common Omission Pre-check (AINovelEdit/scripts/omission_precheck.py)
+    #     JA + RU → Common Omission Pre-check (translation/scripts/omission_precheck.py)
     #                 → candidate evidence (severity=CANDIDATE)
     #                 → A + B + C (независимые аудиторы, пропуски НЕ ищут
     #                               систематически)
@@ -1149,7 +1156,7 @@ def prompt_gap_audit(ch: Chapter) -> str:
     #
     # Само тело prompt ниже — исторический текст (старый LLM-workflow:
     # собственная классификация, FIXED, fix_block.py, update_merged.py,
-    # отчёт в output/_audit/vXX-chYY.md + _log). Оставлено без изменений.
+    # отчёт в reports/_audit/vXX-chYY.md + _log). Оставлено без изменений.
     return f"""
 {project_context(ch)}
 РЕЖИМ: ПОИСК ПРОПУЩЕННЫХ ОТРЫВКОВ (GAP-АУДИТ)
@@ -1167,7 +1174,7 @@ RU ничего не доказывает.
 v02-chYY.md.
 Порядок работы:
 1. ПОБЛОЧНАЯ СВЕРКА ИНВЕНТАРЯ. Для каждого блока N возьми JA из
-translates/ja/ и ED_RU из output/ с одинаковым маркером
+pair_translates/ja/ и ED_RU из output/ с одинаковым маркером
 `<!-- block: N -->`. EN/RU из merged НЕ используй как меру полноты:
 их границы сдвинуты на 1–3 блока (AGENTS.md).
 2. СЧЁТ РЕПЛИК И АБЗАЦЕВ. В JA блока — реплики 「…」 и абзацы;
@@ -1205,9 +1212,9 @@ check_records, grammar_scan, style_scan, format_scan, check_alignment.
 досочинять запрещено: только JA-содержимое (EN/RU — вспомогательная
 сверка формы). Самопроверка (self-review) каждого восстановленного
 абзаца по JA: полнота, отсутствие добавлений, неизменность модальности.
-Отчёт: output/_audit/vXX-chYY.md — раздел «Поиск пропусков» с
+Отчёт: reports/_audit/vXX-chYY.md — раздел «Поиск пропусков» с
 таблицей «блок / JA-строки / ключи (0 → N) / disposition» + запись в
-output/_log/vNN-log.md. Ноль находок допустим, но каждый блок должен
+reports/_log/vNN-log.md. Ноль находок допустим, но каждый блок должен
 получить подпись «покрытие полное» по итогам счёта реплик.
 """.strip()
 
@@ -1289,9 +1296,9 @@ JA/EN сверяй ТОЛЬКО там, где кандидат требует �
 FALSE POSITIVE / PRESERVED.
 Правки — только fix_block.py с обновлением merged (update_merged.py)
 и RECHECK: format_scan + style_scan по изменённому блоку.
-Отчёт: output/_audit/vXX-chYY.md — раздел «Реконтроль по новым
+Отчёт: reports/_audit/vXX-chYY.md — раздел «Реконтроль по новым
 правилам»: итоги format_scan/style_scan (число кандидатов по kind),
-таблица disposition каждого кандидата + запись в output/_log/vNN-log.md.
+таблица disposition каждого кандидата + запись в reports/_log/vNN-log.md.
 """.strip()
 
 
@@ -1315,12 +1322,12 @@ def prompt_dual_semantic_audit(ch: Chapter) -> str:
 ЗАДАНИЕ A: Semantic Auditor A
 - Фокус: лексическая точность, оттенки значения, эмоции, мимика, жесты
 - Скилл: .agents/skills/semantic-audit-a/SKILL.md
-- Результат: output/_audit/{ch.chapter_id_full}-sma-a.json
+- Результат: reports/_audit/{ch.chapter_id_full}-sma-a.json
 
 ЗАДАНИЕ B: Semantic Auditor B
 - Фокус: субъект/объект, действия, причинно-следственные связи, идиомы
 - Скилл: .agents/skills/semantic-audit-b/SKILL.md
-- Результат: output/_audit/{ch.chapter_id_full}-sma-b.json
+- Результат: reports/_audit/{ch.chapter_id_full}-sma-b.json
 
 ФОРМАТ РЕЗУЛЬТАТА (JSON):
 {{
@@ -1348,7 +1355,7 @@ def prompt_dual_semantic_audit(ch: Chapter) -> str:
    - Прочитай соседние блоки для контекста
    - Проверь соответствие JA → RU
    - Зафиксируй находки в JSON-формате
-3. Сохрани результат в output/_audit/{ch.chapter_id_full}-sma-{a|b}.json
+3. Сохрани результат в reports/_audit/{ch.chapter_id_full}-sma-{a|b}.json
 
 ВАЖНО:
 - Не проводи грамматический аудит (это russian-grammar-control)
@@ -1362,8 +1369,8 @@ def prompt_semantic_a(ch: Chapter) -> str:
 
     Полностью изолирован: в тексте нет ссылок на второго аудитора, на его
     результаты, на старые отчёты аудита и на поиск в каталоге
-    output/_audit/sma/. Аудитор получает свой уникальный audit_run_id и
-    единственный выходной файл внутри output/_audit/sma/<chapter>/a/.
+    reports/_audit/sma/. Аудитор получает свой уникальный audit_run_id и
+    единственный выходной файл внутри reports/_audit/sma/<chapter>/a/.
     """
     run_id = new_audit_run_id(ch)
     out_rel = sma_result_rel_path(ch, "a", run_id, "json")
@@ -1373,7 +1380,7 @@ def prompt_semantic_a(ch: Chapter) -> str:
 {SMA_AUTONOMY_NOTE}
 
 OWN SKILL (единственный разрешённый файл за пределами задания):
-AINovelEdit/.agents/skills/semantic-audit-a/SKILL.md
+.agents/skills/semantic-audit-a/SKILL.md
 {SMA_FORBIDDEN_INPUTS_NOTE}
 
 {semantic_audit_context(ch)}
@@ -1456,8 +1463,8 @@ def prompt_semantic_b(ch: Chapter) -> str:
 
     Полностью изолирован: в тексте нет ссылок на первого аудитора, на его
     результаты, на старые отчёты аудита и на поиск в каталоге
-    output/_audit/sma/. Аудитор получает свой уникальный audit_run_id и
-    единственный выходной файл внутри output/_audit/sma/<chapter>/b/.
+    reports/_audit/sma/. Аудитор получает свой уникальный audit_run_id и
+    единственный выходной файл внутри reports/_audit/sma/<chapter>/b/.
     """
     run_id = new_audit_run_id(ch)
     out_rel = sma_result_rel_path(ch, "b", run_id, "json")
@@ -1467,7 +1474,7 @@ def prompt_semantic_b(ch: Chapter) -> str:
 {SMA_AUTONOMY_NOTE}
 
 OWN SKILL (единственный разрешённый файл за пределами задания):
-AINovelEdit/.agents/skills/semantic-audit-b/SKILL.md
+.agents/skills/semantic-audit-b/SKILL.md
 {SMA_FORBIDDEN_INPUTS_NOTE}
 
 {semantic_audit_context(ch)}
@@ -1568,8 +1575,8 @@ def prompt_pragmatic_c(ch: Chapter) -> str:
 
     Полностью изолирован: в тексте нет ссылок на других аудиторов, на их
     результаты, на Analyzer, на старые отчёты аудита и на поиск в каталоге
-    output/_audit/sma/. Аудитор получает свой уникальный audit_run_id и
-    единственный выходной файл внутри output/_audit/sma/<chapter>/c/.
+    reports/_audit/sma/. Аудитор получает свой уникальный audit_run_id и
+    единственный выходной файл внутри reports/_audit/sma/<chapter>/c/.
     """
     run_id = new_audit_run_id(ch)
     out_rel = sma_result_rel_path(ch, "c", run_id, "json")
@@ -1579,7 +1586,7 @@ def prompt_pragmatic_c(ch: Chapter) -> str:
 {SMA_AUTONOMY_NOTE}
 
 OWN SKILL (единственный разрешённый файл за пределами задания):
-AINovelEdit/.agents/skills/pragmatic-audit/SKILL.md
+.agents/skills/pragmatic-audit/SKILL.md
 {SMA_FORBIDDEN_INPUTS_NOTE}
 
 {semantic_audit_context(ch)}
@@ -2077,7 +2084,7 @@ sources.c) и отмечен ли он pre-check'ом (precheck).
 НЕИЗМЕНЯЕМОСТЬ EVIDENCE
 - findings A/B/C — исторические результаты: НЕ редактируй, не удаляй и не
   переписывай файлы в a/, b/ и c/. Даже исправленный finding остаётся в истории.
-- Старые отчёты output/_audit/vXX-chYY.md не являются источником истины и не
+- Старые отчёты reports/_audit/vXX-chYY.md не являются источником истины и не
   подменяют A/B/C.
 - Результаты Analyzer пишутся только в каталог analysis/ этой главы."""
 
@@ -2376,7 +2383,7 @@ PROMPTS: list[PromptInfo] = [
     ),
     # GAP-аудит (prompt_gap_audit) УДАЛЁН из активного меню: это LEGACY.
     # Поиск пропусков выполняет общий Omission Pre-check
-    # (AINovelEdit/scripts/omission_precheck.py) → evidence для Analyzer.
+    # (translation/scripts/omission_precheck.py) → evidence для Analyzer.
     # Функция prompt_gap_audit сохранена ниже как исторический задел и из
     # меню недоступна (аналогично prompt_dual_semantic_audit).
     # «Реконтроль готовой главы (новые правила)» УДАЛЁН из активного меню:
@@ -2395,9 +2402,9 @@ PROMPTS: list[PromptInfo] = [
 
         Задание изолировано: в нём нет ни малейшей ссылки на второго
         аудитора, на его результаты, на старые отчёты аудита и на каталог
-        output/_audit/sma/. Аудитор получает уникальный audit_run_id и ровно
+        reports/_audit/sma/. Аудитор получает уникальный audit_run_id и ровно
         один выходной файл:
-        output/_audit/sma/<chapter>/a/<audit_run_id>.json
+        reports/_audit/sma/<chapter>/a/<audit_run_id>.json
 
         Каждый запуск — самостоятельный эксперимент: повторный вызов даёт
         новый audit_run_id и не перезаписывает предыдущий результат.
@@ -2420,9 +2427,9 @@ PROMPTS: list[PromptInfo] = [
 
         Задание изолировано: в нём нет ни малейшей ссылки на первого
         аудитора, на его результаты, на старые отчёты аудита и на каталог
-        output/_audit/sma/. Аудитор получает уникальный audit_run_id и ровно
+        reports/_audit/sma/. Аудитор получает уникальный audit_run_id и ровно
         один выходной файл:
-        output/_audit/sma/<chapter>/b/<audit_run_id>.json
+        reports/_audit/sma/<chapter>/b/<audit_run_id>.json
 
         Каждый запуск — самостоятельный эксперимент: повторный вызов даёт
         новый audit_run_id и не перезаписывает предыдущий результат.
@@ -2460,9 +2467,9 @@ PROMPTS: list[PromptInfo] = [
 
         Задание изолировано: в нём нет ни малейшей ссылки на других аудиторов,
         на их результаты, на Analyzer, на старые отчёты аудита и на каталог
-        output/_audit/sma/. Аудитор получает уникальный audit_run_id и ровно
+        reports/_audit/sma/. Аудитор получает уникальный audit_run_id и ровно
         один выходной файл:
-        output/_audit/sma/<chapter>/c/<audit_run_id>.json
+        reports/_audit/sma/<chapter>/c/<audit_run_id>.json
 
         Каждый запуск — самостоятельный эксперимент: повторный вызов даёт
         новый audit_run_id и не перезаписывает предыдущий результат.
@@ -2493,7 +2500,7 @@ PROMPTS: list[PromptInfo] = [
 
         Никаких вердиктов (CONFIRMED_ERROR / DISPUTED / ...) Фаза 1 не
         выносит — только предварительное заключение в
-        output/_audit/sma/<chapter>/analysis/<id>.phase1.json.
+        reports/_audit/sma/<chapter>/analysis/<id>.phase1.json.
 
         Запускать ПЕРЕД «Смысловой анализатор — Фаза 2».
         Изоляция проверяется self-test (tools/agent_workflow.py
@@ -2531,7 +2538,7 @@ PROMPTS: list[PromptInfo] = [
         FORMAT) + action (FIXED / REPORT_ONLY / PRESERVED) при исходе status
         CONFIRMED_ERROR / DISPUTED / FALSE_POSITIVE (OPTIONAL упразднён);
         правка только через
-        fix_block.py. Результат: output/_audit/sma/<chapter>/analysis/.
+        fix_block.py. Результат: reports/_audit/sma/<chapter>/analysis/.
 
         Запускать ПОСЛЕ «Смысловой анализатор — Фаза 1».
         """,
@@ -2548,10 +2555,10 @@ def action_omission_precheck(ch: Chapter) -> int:
     """Детерминированная проверка пропусков перед A/B/C.
 
     Техническое действие оркестратора: запускает
-    AINovelEdit/scripts/omission_precheck.py и показывает stdout/stderr и
+    translation/scripts/omission_precheck.py и показывает stdout/stderr и
     код завершения. Не создаёт LLM-промпт, не является LLM-аудитом и не
     меняет перевод. Evidence складывается в
-    output/_audit/sma/<chapter>/precheck/omission-precheck.json.
+    reports/_audit/sma/<chapter>/precheck/omission-precheck.json.
     """
     script = "scripts/omission_precheck.py"
     file_name = ch.file_name
@@ -2581,7 +2588,7 @@ def action_omission_precheck(ch: Chapter) -> int:
     try:
         process = subprocess.run(
             command,
-            cwd=AINOVELEDIT,
+            cwd=TRANSLATION_ROOT,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -2613,24 +2620,23 @@ PREFILTER_KINDS = ("grammar", "style", "format", "address", "alignment")
 def prefilter_report_paths(ch: Chapter) -> dict[str, str]:
     """Пути отчётов предфильтров главы (ключ — kind, см. PREFILTER_KINDS)."""
     stem = os.path.splitext(ch.file_name)[0]
-    folder = os.path.join(AINOVELEDIT, "output", "_audit", "_prefilter")
+    folder = str(PREFILTER_ROOT)
     return {kind: os.path.join(folder, f"{stem}-{kind}.md")
             for kind in PREFILTER_KINDS}
 
 def gate_report_path(ch: Chapter) -> str:
     """Путь отчёта гейта главы: _prefilter/<stem>-gate.md."""
     stem = os.path.splitext(ch.file_name)[0]
-    return os.path.join(AINOVELEDIT, "output", "_audit", "_prefilter",
-                        f"{stem}-gate.md")
+    return str(PREFILTER_ROOT / f"{stem}-gate.md")
 
 def _run_project_command(command: list[str]) -> int:
-    """Запустить одну команду в AINovelEdit, показать вывод и код."""
+    """Запустить одну команду в translation, показать вывод и код."""
     display = "python " + " ".join(command[1:])
     print(f"  $ {display}")
     try:
         process = subprocess.run(
             command,
-            cwd=AINOVELEDIT,
+            cwd=TRANSLATION_ROOT,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -2658,7 +2664,7 @@ def action_prefilter_run(ch: Chapter) -> int:
 
     Техническое действие оркестратора: обновляет merged-зеркало и
     последовательно запускает сканеры с ``--report``. Отчёты кладутся в
-    ``output/_audit/_prefilter/<глава>-{grammar,style,format,address,
+    ``reports/_audit/_prefilter/<глава>-{grammar,style,format,address,
     alignment}.md`` и служат эвиденсом фазы в меню полного прогона.
     Не создаёт LLM-промпт и не меняет текст главы (кроме merged-зеркала).
     """
@@ -2709,7 +2715,7 @@ def action_chapter_gate(ch: Chapter) -> int:
     """Гейт готовности главы: сверить обязательные входы по файлам-эвиденсам.
 
     Техническое действие оркестратора: запускает
-    AINovelEdit/scripts/chapter_gate.py (блоки RU/JA, свежие предфильтры,
+    translation/scripts/chapter_gate.py (блоки RU/JA, свежие предфильтры,
     смысловой аудит, отчёт аудита, открытые ``<!-- ??? -->``), печатает
     чек-лист и пишет отчёт в ``_prefilter/<глава>-gate.md``. Код 0 — глава
     готова; 1 — есть незакрытые пункты. LLM-промпт не создаётся.
@@ -2781,7 +2787,7 @@ def print_menu(ch: Chapter) -> None:
     """Вывести главное меню: разделы тем, разделы, навигация."""
     visible = visible_prompt_indices()
     print()
-    print("AINovelEdit — оркестратор промптов")
+    print("translation — оркестратор промптов")
     separator()
     print(f"  Текущая глава: {ch.chapter_id_full}")
     separator()
@@ -2925,7 +2931,7 @@ def print_audit_menu(ch: Chapter, stage: int) -> int:
     """Вывести меню смыслового аудита; вернуть число пунктов-этапов."""
     steps = audit_pipeline()
     print()
-    print("AINovelEdit — смысловой аудит (фиксированный порядок фаз)")
+    print("translation — смысловой аудит (фиксированный порядок фаз)")
     separator()
     print(f"  Текущая глава: {ch.chapter_id_full}")
     if 0 <= stage < len(steps):
@@ -3007,7 +3013,7 @@ def choose_audit_menu(ch: Chapter, stage: int) -> tuple[str, int] | str:
 # переходе к фазе без обязательных входов.
 
 _AUDIT_SECTION_PATTERNS = {
-    # Заголовки секций в output/_audit/vXX-chYY.md встречаются в разных
+    # Заголовки секций в reports/_audit/vXX-chYY.md встречаются в разных
     # формулировках («## 5. Грамматический контроль», «## Грамматика»,
     # «### Итог GRAMMAR: ЧИСТО») — матчер толерантный, но без re.I по
     # латинице, чтобы «grammar_scan» в тексте заголовка не считался секцией.
@@ -3256,7 +3262,7 @@ def print_fullrun_menu(ch: Chapter, stage: int) -> int:
     """Вывести меню полного прогона главы; вернуть число пунктов-фаз."""
     steps = fullrun_pipeline()
     print()
-    print("AINovelEdit — полный прогон главы (от перевода до проверки)")
+    print("translation — полный прогон главы (от перевода до проверки)")
     separator()
     print(f"  Текущая глава: {ch.chapter_id_full}")
     if 0 <= stage < len(steps):
@@ -3706,15 +3712,15 @@ _SMA_FORBIDDEN_C = (
 _SMA_SEARCH_TOOLS = ("Get-ChildItem", "os.listdir", "Select-String", "grep ")
 # Путь вида .../_audit/sma/<chapter>/<kind>/...
 _SMA_PATH_RE = re.compile(r"_audit[\\/]+sma[\\/]+[^\\/\s\"']+[\\/]+([a-z]+)[\\/]")
-# Имя подпапки/файла сразу после output/_audit/
+# Имя подпапки/файла сразу после reports/_audit/
 _SMA_AUDIT_CHILD_RE = re.compile(r"_audit[\\/]+([A-Za-z0-9_.-]+)")
 
 def _sma_path_kinds(prompt: str) -> set[str]:
-    """Множество типов (<a|b|c|analysis>) в путях output/_audit/sma/ промпта."""
+    """Множество типов (<a|b|c|analysis>) в путях reports/_audit/sma/ промпта."""
     return set(_SMA_PATH_RE.findall(prompt))
 
 def _sma_audit_children(prompt: str) -> set[str]:
-    """Что упомянуто сразу после output/_audit/ (для проверки утечек)."""
+    """Что упомянуто сразу после reports/_audit/ (для проверки утечек)."""
     return set(_SMA_AUDIT_CHILD_RE.findall(prompt))
 
 def _sma_hits(prompt: str, needles) -> list[str]:
@@ -3747,9 +3753,9 @@ def _sma_checks_a(ch: Chapter, pa1: str, pa2: str) -> list[tuple[str, bool, str]
          not (old_name.search(pa1) or _sma_hits(
              pa1, ("-sma-a.json", "-sma-b.json", "sma-merged", "manual-sma"))),
          ""),
-        ("A: mentions output/_audit old reports — NO",
+        ("A: mentions reports/_audit old reports — NO",
          children == {"sma"},
-         f"под output/_audit/: {sorted(children)}"),
+         f"под reports/_audit/: {sorted(children)}"),
         ("A: has own output path — YES",
          own_path in pa1,
          own_path),
@@ -3764,7 +3770,7 @@ def _sma_checks_a(ch: Chapter, pa1: str, pa2: str) -> list[tuple[str, bool, str]
          ""),
         ("A: OWN SKILL разрешён (противоречие с autonomy снято) — YES",
          "OWN SKILL" in pa1
-         and "AINovelEdit/.agents/skills/semantic-audit-a/SKILL.md" in pa1
+         and ".agents/skills/semantic-audit-a/SKILL.md" in pa1
          and SMA_FORBIDDEN_INPUTS_NOTE in pa1,
          ""),
         ("A: иерархия JA authoritative / RU under review / EN reference only / JA > EN — YES",
@@ -3799,9 +3805,9 @@ def _sma_checks_b(ch: Chapter, pb: str) -> list[tuple[str, bool, str]]:
          not (old_name.search(pb) or _sma_hits(
              pb, ("-sma-a.json", "-sma-b.json", "sma-merged", "manual-sma"))),
          ""),
-        ("B: mentions output/_audit old reports — NO",
+        ("B: mentions reports/_audit old reports — NO",
          children == {"sma"},
-         f"под output/_audit/: {sorted(children)}"),
+         f"под reports/_audit/: {sorted(children)}"),
         ("B: has own output path — YES",
          own_path in pb,
          own_path),
@@ -3816,7 +3822,7 @@ def _sma_checks_b(ch: Chapter, pb: str) -> list[tuple[str, bool, str]]:
          ""),
         ("B: OWN SKILL разрешён (противоречие с autonomy снято) — YES",
          "OWN SKILL" in pb
-         and "AINovelEdit/.agents/skills/semantic-audit-b/SKILL.md" in pb
+         and ".agents/skills/semantic-audit-b/SKILL.md" in pb
          and SMA_FORBIDDEN_INPUTS_NOTE in pb,
          ""),
         ("B: иерархия JA authoritative / RU under review / EN reference only / JA > EN — YES",
@@ -3856,9 +3862,9 @@ def _sma_checks_c(ch: Chapter, pc1: str, pc2: str) -> list[tuple[str, bool, str]
          not (old_name.search(pc1) or _sma_hits(
              pc1, ("-sma-a.json", "-sma-b.json", "sma-merged", "manual-sma"))),
          ""),
-        ("C: mentions output/_audit old reports — NO",
+        ("C: mentions reports/_audit old reports — NO",
          children == {"sma"},
-         f"под output/_audit/: {sorted(children)}"),
+         f"под reports/_audit/: {sorted(children)}"),
         ("C: has own output path — YES",
          own_path in pc1,
          own_path),
@@ -3878,7 +3884,7 @@ def _sma_checks_c(ch: Chapter, pc1: str, pc2: str) -> list[tuple[str, bool, str]
          ""),
         ("C: OWN SKILL разрешён (противоречие с autonomy снято) — YES",
          "OWN SKILL" in pc1
-         and "AINovelEdit/.agents/skills/pragmatic-audit/SKILL.md" in pc1
+         and ".agents/skills/pragmatic-audit/SKILL.md" in pc1
          and SMA_FORBIDDEN_INPUTS_NOTE in pc1,
          ""),
         ("C: иерархия JA authoritative / RU under review / EN reference only / JA > EN — YES",
@@ -3926,7 +3932,7 @@ def _sma_phase1_doc_sync(pan1: str) -> list[tuple[str, bool, str]]:
     EN reference only / JA > EN, а EN в Фазе 1 явно справочный, не evidence
     A/B/C и не источник истины. Ничего не пишет на диск.
     """
-    agents_path = os.path.join(AINOVELEDIT, "AGENTS.md")
+    agents_path = os.path.join(TRANSLATION_ROOT, "AGENTS.md")
     try:
         with open(agents_path, encoding="utf-8") as fh:
             agents = fh.read()
@@ -3976,7 +3982,10 @@ def _dispatch_action_selftest() -> bool:
 def _no_old_module_deps() -> bool:
     """Нет импортов старого модуля в .py-файлах проекта (исторические
     отчёты/логи не являются кодом и здесь не проверяются)."""
-    skip_dirs = {".git", "__pycache__", "output", "translates", "origs"}
+    skip_dirs = {
+        ".git", "__pycache__", "output", "pair_translates", "reports",
+        "source", "book_assets", "pairs", "origs",  # origs — старое имя
+    }
     for root, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in skip_dirs]
         for name in files:
@@ -3997,7 +4006,7 @@ def _no_old_module_deps() -> bool:
 # ============================================================================
 # Формулировки, которые уже один раз расходились с каноном и потому
 # проверяются механически (dry-run, только чтение файлов скиллов).
-SKILLS_REL_ROOT = os.path.join("AINovelEdit", ".agents", "skills")
+SKILLS_REL_ROOT = os.path.relpath(SKILLS_ROOT, ROOT).replace("\\", "/")
 _SKILL_FORBIDDEN_PATTERNS = (
     (re.compile(r'--text\s+"\.\.\."'),
      'шаблон `--text "..."`: не-ASCII текст в аргументах CLI запрещён '
@@ -4707,7 +4716,7 @@ def run_sma_self_test(argv: list[str]) -> int:
 def main() -> None:
     """Главный цикл программы."""
     print()
-    print("AINovelEdit — генератор промптов")
+    print("translation — генератор промптов")
     separator()
     ch = ask_chapter()
 

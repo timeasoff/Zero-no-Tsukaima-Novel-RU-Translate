@@ -1,22 +1,38 @@
-origs/*
-images/*
-!images/.gitkeep
-!origs/.gitkeep
+# Исходники томов и извлечённые изображения — крупные бинарники, не в git
+/source/text/*
+!/source/text/.gitkeep
+/source/images/*
+!/source/images/.gitkeep
+
+# Любые изображения игнорируются независимо от каталога:
+# это и source/images/vNN/, и book_assets/frames/*.webp, и QR-коды в
+# book_assets/prefaces/, и картинки, извлечённые из PDF.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.bmp
+*.tif
+*.tiff
+*.svg
+*.ico
+*.avif
+
 __pycache__
 .tmp/
-.devcontainer
 
-AINovelEdit/_work/*
+translation/_work/*
 
 *.pdf
 .obsidian
 
-AINovelEdit/output/merge/*.md
-AINovelEdit/output/merge/*.pdf
+translation/output/merge/*.md
+translation/output/merge/*.pdf
 
 # рабочие артефакты аудитов (регенерируются скриптами, не коммитятся)
-AINovelEdit/output/_audit/_fix/*.json
-AINovelEdit/output/_audit/_prefilter/*-alignment.md
+translation/reports/_audit/_fix/*.json
+translation/reports/_audit/_prefilter/*-alignment.md
 .vscode
 
 # промпт-инструкции для агента (регенерируются tools/agent_workflow.py;

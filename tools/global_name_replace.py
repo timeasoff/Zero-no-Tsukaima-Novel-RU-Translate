@@ -74,8 +74,8 @@ def main() -> int:
     args = parser.parse_args()
 
     root = args.root.resolve()
-    output = root / "AINovelEdit" / "output" / "chapters"
-    completed = completed_volumes(root / "AINovelEdit" / "completed.md")
+    output = root / "translation" / "output" / "chapters"
+    completed = completed_volumes(root / "translation" / "completed.md")
     if not output.is_dir():
         print(f"output directory not found: {output}", file=sys.stderr)
         return 2

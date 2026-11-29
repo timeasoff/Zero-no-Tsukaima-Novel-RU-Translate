@@ -1,0 +1,32 @@
+{
+  "name": "noverl",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "overrideCommand": false,
+  "containerEnv": {
+    "TZ": "Europe/Moscow",
+    "TMPDIR": "/workspace/.tmp",
+    "NOVEL_ROOT": "/workspace",
+    "NOVEL_SOURCE_TEXT": "/workspace/source/text",
+    "NOVEL_SOURCE_IMAGES": "/workspace/source/images",
+    "NOVEL_BOOK_ASSETS": "/workspace/book_assets",
+    "NOVEL_TRANSLATION": "/workspace/translation",
+    "LLM_GATEWAY_API_KEY": "${localEnv:LLM_GATEWAY_API_KEY}",
+    "OPENCODE_SERVER_PASSWORD": "${localEnv:OPENCODE_SERVER_PASSWORD}"
+  },
+  "runArgs": [
+    "--add-host=host.docker.internal:host-gateway"
+  ],
+  "forwardPorts": [4096],
+  "mounts": [
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.gitconfig,target=/root/.gitconfig,type=bind,readonly",
+    "source=noverl-opencode-data,target=/root/.local/share/opencode,type=volume",
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.config/opencode/container-opencode.json,target=/root/.config/opencode/opencode.json,type=bind,readonly"
+  ],
+  "postCreateCommand": "mkdir -p /workspace/.tmp && python -c \"import pymupdf; print('pymupdf', pymupdf.__version__)\" && pandoc --version | head -1 && typst --version && opencode --version",
+  "remoteUser": "root"
+}

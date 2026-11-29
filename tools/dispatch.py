@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Диспетчер крупных задач проекта AINovelEdit (оркестрация субагентов).
+Диспетчер крупных задач проекта translation (оркестрация субагентов).
 
 НАЗНАЧЕНИЕ
 ==========
@@ -20,9 +20,9 @@ tools/agent_workflow.py) и запускает субагентов. Этот с
 
 РЕЕСТР (источник истины)
 ========================
-AINovelEdit/output/_dispatch/ledger.json  — машиночитаемый реестр задач и
+translation/reports/_dispatch/ledger.json  — машиночитаемый реестр задач и
   субзадач с историей попыток; создаётся/обновляется только этим скриптом.
-AINovelEdit/output/_dispatch/TASKS.md     — человекочитаемая сводка,
+translation/reports/_dispatch/TASKS.md     — человекочитаемая сводка,
   перезаписывается при каждом изменении реестра.
 
 КОМАНДЫ (все недетерминированные, без input())
@@ -57,7 +57,7 @@ AINovelEdit/output/_dispatch/TASKS.md     — человекочитаемая �
 ЗАПУСК
 ======
 Из корня проекта:  python tools/dispatch.py <команда>
-Режим оркестратора описан в AINovelEdit/.agents/skills/dispatcher/SKILL.md.
+Режим оркестратора описан в .agents/skills/dispatcher/SKILL.md.
 """
 from __future__ import annotations
 
@@ -69,10 +69,18 @@ import sys
 import tempfile
 from datetime import datetime
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AINOVELEDIT = os.path.join(ROOT, "AINovelEdit")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import (  # noqa: E402
+    AUDIT_ROOT,
+    CHAPTERS_DIR,
+    DISPATCH_ROOT,
+    PAIR_TRANSLATES_ROOT,
+    TRANSLATION_ROOT,
+)
 
-# Реестр диспетчера. Отдельная папка output/_dispatch/: реестр — служебные
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Реестр диспетчера. Отдельная папка reports/_dispatch/: реестр — служебные
 # данные оркестрации, а не результат перевода. Переопределяется переменной
 # окружения DISPATCH_DIR (используется self-test, чтобы не трогать реестр).
 DISPATCH_DIR_ENV = "DISPATCH_DIR"
@@ -88,7 +96,7 @@ AUDIT_SLUGS = {"full-audit", "quick-audit", "grammar-audit", "style-audit",
                "humanizer", "alignment"}
 
 # Пути результатов смыслового аудита внутри промпта (OUTPUT FILE).
-SMA_PATH_RE = re.compile(r"output/_audit/sma/[A-Za-z0-9._\-/]+\.(?:json|md)")
+SMA_PATH_RE = re.compile(r"reports/_audit/sma/[A-Za-z0-9._\-/]+\.(?:json|md)")
 
 # Статусы субзадач.
 ST_PLANNED = "planned"          # поставлена, промпт ещё не сгенерирован
@@ -188,7 +196,7 @@ def dispatch_dir() -> str:
     override = os.environ.get(DISPATCH_DIR_ENV)
     if override:
         return os.path.abspath(override)
-    return os.path.join(AINOVELEDIT, "output", "_dispatch")
+    return str(DISPATCH_ROOT)
 
 def ledger_path() -> str:
     return os.path.join(dispatch_dir(), LEDGER_NAME)
@@ -300,14 +308,13 @@ def next_subtask_id(task: dict) -> str:
 FILE_RE = re.compile(r"^v(\d+)-(.+)\.md$")
 
 def volume_chapters(volume: int) -> list[str]:
-    """Главы тома: объединение translates/ja и output (без ведущих нулей тома).
+    """Главы тома: объединение pair_translates/ja и output (без ведущих нулей).
 
     Порядок: числовые главы по номеру, затем именованные (prologue,
     epilogue, afterword) по алфавиту. Пустой список — том не найден.
     """
     found: dict[str, None] = {}
-    for folder in (os.path.join(AINOVELEDIT, "translates", "ja"),
-                   os.path.join(AINOVELEDIT, "output", "chapters")):
+    for folder in (str(PAIR_TRANSLATES_ROOT / "ja"), str(CHAPTERS_DIR)):
         if not os.path.isdir(folder):
             continue
         for name in sorted(os.listdir(folder)):
@@ -323,8 +330,7 @@ def volume_chapters(volume: int) -> list[str]:
 
 def known_volumes() -> list[int]:
     volumes: set[int] = set()
-    for folder in (os.path.join(AINOVELEDIT, "translates", "ja"),
-                   os.path.join(AINOVELEDIT, "output", "chapters")):
+    for folder in (str(PAIR_TRANSLATES_ROOT / "ja"), str(CHAPTERS_DIR)):
         if not os.path.isdir(folder):
             continue
         for name in os.listdir(folder):
@@ -335,7 +341,7 @@ def known_volumes() -> list[int]:
 
 def completed_volumes() -> set[int]:
     """Тома из completed.md (таблица «Завершённые тома»; источник истины)."""
-    path = os.path.join(AINOVELEDIT, "completed.md")
+    path = os.path.join(TRANSLATION_ROOT, "completed.md")
     if not os.path.isfile(path):
         return set()
     try:
@@ -352,7 +358,7 @@ def completed_volumes() -> set[int]:
 
 def sma_runs(chapter_id: str) -> dict[str, int]:
     """Число запусков SMA по типам для главы (по файлам .json на диске)."""
-    base = os.path.join(AINOVELEDIT, "output", "_audit", "sma", chapter_id)
+    base = str(AUDIT_ROOT / "sma" / chapter_id)
     counts: dict[str, int] = {}
     for kind in ("a", "b", "c", "analysis"):
         folder = os.path.join(base, kind)
@@ -376,10 +382,8 @@ def chapter_report(volume: int, chapter: str) -> dict:
     """Срез состояния одной главы по файлам проекта (без изменения ничего)."""
     aw = load_workflow()
     ch = aw.Chapter(volume=volume, chapter_raw=chapter)
-    audit_plain = os.path.join(AINOVELEDIT, "output", "_audit",
-                               f"v{volume}-{ch.chapter_id}.md")
-    audit_padded = os.path.join(AINOVELEDIT, "output", "_audit",
-                                f"{ch.volume_id}-{ch.chapter_id}.md")
+    audit_plain = str(AUDIT_ROOT / f"v{volume}-{ch.chapter_id}.md")
+    audit_padded = str(AUDIT_ROOT / f"{ch.volume_id}-{ch.chapter_id}.md")
     audit_path = audit_padded if exists(audit_padded) else audit_plain
     runs = sma_runs(f"{ch.volume_file_id}-{ch.chapter_id}")
     state = "NOT_TRANSLATED"
@@ -744,8 +748,7 @@ def verify_subtask(sub: dict) -> dict:
 def _progress_paths(sub: dict) -> list[str]:
     ch = make_chapter(sub["volume"], sub["chapter"])
     paths = [ch.output_path, ch.log_path, ch.merged_path, ch.audit_path]
-    base = os.path.join(AINOVELEDIT, "output", "_audit", "sma",
-                        f"{ch.volume_file_id}-{ch.chapter_id}")
+    base = str(AUDIT_ROOT / "sma" / f"{ch.volume_file_id}-{ch.chapter_id}")
     for kind in ("a", "b", "c", "analysis", "precheck"):
         folder = os.path.join(base, kind)
         if os.path.isdir(folder):
@@ -935,7 +938,7 @@ def cmd_kinds(args: argparse.Namespace) -> int:
         print(f"  {slug:<20}{group:<8}генератор: {generator:<4}{info.title}")
     print("\nSMA  — изолированные смысловые аудиты (ожидаемый файл результата "
           "берётся из промпта).")
-    print("AUDIT — аудиты главы (ожидается свежий отчёт output/_audit/).")
+    print("AUDIT — аудиты главы (ожидается свежий отчёт reports/_audit/).")
     print("WORK — работа с текстом главы (ориентир — свежие output/ и лог).")
     return 0
 
@@ -988,13 +991,13 @@ def cmd_self_test(args: argparse.Namespace) -> int:
                        and reloaded["tasks"][0]["subtasks"][0]["status"]
                        == ST_INTERRUPTED))
         # SMA-ожидания: phase1-файл не должен стать артефактом Фазы 2.
-        text = ("OUTPUT FILES\nJSON: output/_audit/sma/v3-ch05/analysis/"
-                "X.json\nMD: output/_audit/sma/v3-ch05/analysis/X.md\n"
-                "phase1: output/_audit/sma/v3-ch05/analysis/Y.phase1.json")
+        text = ("OUTPUT FILES\nJSON: reports/_audit/sma/v3-ch05/analysis/"
+                "X.json\nMD: reports/_audit/sma/v3-ch05/analysis/X.md\n"
+                "phase1: reports/_audit/sma/v3-ch05/analysis/Y.phase1.json")
         expected = extract_expected_from_prompt(text)
         checks.append(("phase1 исключён из артефактов Фазы 2",
-                       expected == ["output/_audit/sma/v3-ch05/analysis/X.json",
-                                    "output/_audit/sma/v3-ch05/analysis/X.md"]))
+                       expected == ["reports/_audit/sma/v3-ch05/analysis/X.json",
+                                    "reports/_audit/sma/v3-ch05/analysis/X.md"]))
         # Обход глав тома.
         chapters = volume_chapters(1)
         checks.append(("обход глав v1", bool(chapters) and "ch01" in chapters))
@@ -1035,7 +1038,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--chapter", default="",
                    help="главы через запятую: 5,ch07,epilogue")
     p.add_argument("--all", dest="all_chapters", action="store_true",
-                   help="все главы тома (по translates/ja и output)")
+                   help="все главы тома (по pair_translates/ja и output)")
     p.set_defaults(func=cmd_plan)
 
     p = sub.add_parser("launch", help="сгенерировать промпт и зарегистрировать "
