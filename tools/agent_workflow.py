@@ -1230,8 +1230,8 @@ def prompt_rules_recheck(ch: Chapter) -> str:
 JA/EN сверяй ТОЛЬКО там, где кандидат требует решения по смыслу.
 Порядок работы:
 1. МЕХАНИЧЕСКИЕ ПРЕДФИЛЬТРЫ (по output-файлу напрямую):
-   python scripts/format_scan.py --file output/vXX-chYY.md
-   python scripts/style_scan.py --file output/vXX-chYY.md
+   python scripts/format_scan.py --file output/chapters/vXX-chYY.md
+   python scripts/style_scan.py --file output/chapters/vXX-chYY.md
    Каждый кандидат получает classification (ERROR / WARNING / CANDIDATE)
    и disposition (FIXED / FALSE POSITIVE / PRESERVED — … / USER DECISION
    / ???) в отчёте; «все кандидаты разобраны» без судьбы каждого
@@ -2072,7 +2072,7 @@ sources.c) и отмечен ли он pre-check'ом (precheck).
 - Перед правкой зафиксируй исходное состояние блока: сохрани RU-блок «before»
   и подготовь «after».
 - Правку вноси ТОЛЬКО через scripts/fix_block.py (текст блока — через
-  --text-file или --replace-file). НЕ перезаписывай output/vXX-chYY.md вручную.
+  --text-file или --replace-file). НЕ перезаписывай output/chapters/vXX-chYY.md вручную.
 - После каждой правки: scripts/update_merged.py, затем повторная проверка
   изменённого блока (grammar/style/format — по текущему pipeline) и сверка с JA.
 - Ничего не меняй «заодно»; соседние блоки без необходимости не редактируй.

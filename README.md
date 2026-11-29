@@ -280,7 +280,7 @@ python tools/normalize.py --volume 15
 python tools/merge_volume.py --volume 14
 ```
 
-Берутся все файлы `translation/output/v<NN>-*.md`: главы (`vNN-chNN.md`
+Берутся все файлы `translation/output/chapters/v<NN>-*.md`: главы (`vNN-chNN.md`
 по номеру), затем `vNN-epilogue.md` (эпилог), `vNN-afterword.md`
 (послесловие) и прочие служебные секции, если они есть.
 
