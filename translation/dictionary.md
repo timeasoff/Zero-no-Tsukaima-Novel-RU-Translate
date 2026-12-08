@@ -208,7 +208,7 @@
 | 雪風のタバサ             | Tabitha the Snowstorm      | Табита Вьюга            |                             |
 | 『香水』のモンモランシー | Montmorency the Fragrance  | Монморанси Благоухающая |                             |
 | 〝烈風〟カリン           | Karin the Heavy Wind       | Карин Могучий Ветер     |                             |
-| 〝白炎〟メンヌヴィル     | Menvil the White Flame     | Менвил Белое Пламя      |                             |
+| 〝白炎〟メンヌヴィル     | Menvil the White Flame / White Menvil | Менвил Белое Пламя      | муж./скл.; наёмник, бывший подчинённый Кольбера; EN-варианты: «Menvil the 'White Flame'» (v6-ch05), «White Menvil» (v6-ch01); уточнение пользователя (2026-12-04) |
 | 〝炎蛇〟コルベール       | Colbert the Flame Serpent  | Кольбер Огненный Змей   |                             |
 | ミョズニトニルン         | Myoznitnirn                | Мьёдвитнир              | рунное имя                  |
 | ヴィンダールヴ           | Vindálfr                   | Виндальв                | рунное имя                  |
