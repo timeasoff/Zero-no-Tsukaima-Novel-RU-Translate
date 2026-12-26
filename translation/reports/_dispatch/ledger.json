@@ -51204,6 +51204,215 @@
           "note": "New, вычитка, зеркало и аудит"
         }
       ]
+    },
+    {
+      "id": "T-0207",
+      "text": "Редактура оставшихся глав тома 7 по JA, Южная Гота утверждена",
+      "created": "2026-12-27 00:44:19",
+      "status": "open",
+      "note": "",
+      "subtasks": [
+        {
+          "id": "T-0207-S1",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "5",
+          "chapter_id": "v07-ch05",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-ch05.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-ch05.md",
+            "translation/output/chapters/v7-ch05.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-ch05.full-audit.md",
+              "finished": "2026-12-27 00:54:20",
+              "result": "done",
+              "note": "Глава 5 — 17 блоков, JA, отчёт и зеркало"
+            }
+          ],
+          "note": "Глава 5 — 17 блоков, JA, отчёт и зеркало"
+        },
+        {
+          "id": "T-0207-S2",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "6",
+          "chapter_id": "v07-ch06",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-ch06.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-ch06.md",
+            "translation/output/chapters/v7-ch06.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-ch06.full-audit.md",
+              "finished": "2026-12-27 00:54:20",
+              "result": "done",
+              "note": "Глава 6 — 22 блоков, JA, отчёт и зеркало"
+            }
+          ],
+          "note": "Глава 6 — 22 блоков, JA, отчёт и зеркало"
+        },
+        {
+          "id": "T-0207-S3",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "7",
+          "chapter_id": "v07-ch07",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-ch07.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-ch07.md",
+            "translation/output/chapters/v7-ch07.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-ch07.full-audit.md",
+              "finished": "2026-12-27 00:52:53",
+              "result": "done",
+              "note": "Глава 7 — 23 блока, JA, отчёт и зеркало"
+            }
+          ],
+          "note": "Глава 7 — 23 блока, JA, отчёт и зеркало"
+        },
+        {
+          "id": "T-0207-S4",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "8",
+          "chapter_id": "v07-ch08",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-ch08.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-ch08.md",
+            "translation/output/chapters/v7-ch08.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-ch08.full-audit.md",
+              "finished": "2026-12-27 00:52:53",
+              "result": "done",
+              "note": "Глава 8 — 9 блоков, JA, отчёт и зеркало"
+            }
+          ],
+          "note": "Глава 8 — 9 блоков, JA, отчёт и зеркало"
+        },
+        {
+          "id": "T-0207-S5",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "9",
+          "chapter_id": "v07-ch09",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-ch09.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-ch09.md",
+            "translation/output/chapters/v7-ch09.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-ch09.full-audit.md",
+              "finished": "2026-12-27 00:52:57",
+              "result": "done",
+              "note": "Глава 9 — 20 блоков, JA, отчёт и зеркало"
+            }
+          ],
+          "note": "Глава 9 — 20 блоков, JA, отчёт и зеркало"
+        },
+        {
+          "id": "T-0207-S6",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "10",
+          "chapter_id": "v07-ch10",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-ch10.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-ch10.md",
+            "translation/output/chapters/v7-ch10.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-ch10.full-audit.md",
+              "finished": "2026-12-27 00:52:57",
+              "result": "done",
+              "note": "Глава 10 — 16 блоков, JA, отчёт и зеркало"
+            }
+          ],
+          "note": "Глава 10 — 16 блоков, JA, отчёт и зеркало"
+        },
+        {
+          "id": "T-0207-S7",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "epilogue",
+          "chapter_id": "v07-epilogue",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-epilogue.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-epilogue.md",
+            "translation/output/chapters/v7-epilogue.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-epilogue.full-audit.md",
+              "finished": "2026-12-27 00:47:56",
+              "result": "done",
+              "note": "Эпилог: литературная редактура по JA, блоки 1–4"
+            }
+          ],
+          "note": "Эпилог: литературная редактура по JA, блоки 1–4"
+        },
+        {
+          "id": "T-0207-S8",
+          "kind": "full-audit",
+          "volume": 7,
+          "chapter": "afterword",
+          "chapter_id": "v07-afterword",
+          "status": "done",
+          "prompt_file": "agent_prompts/agent_prompt.v07-afterword.full-audit.md",
+          "expected": [
+            "translation/reports/_audit/v07-afterword.md",
+            "translation/output/chapters/v7-afterword.md",
+            "translation/reports/_log/v7-log.md"
+          ],
+          "attempts": [
+            {
+              "n": 1,
+              "started": "2026-12-27 00:44:24",
+              "prompt": "agent_prompts/agent_prompt.v07-afterword.full-audit.md",
+              "finished": "2026-12-27 00:47:56",
+              "result": "done",
+              "note": "Послесловие: сверка JA, блоки 1–3, EN отсутствует"
+            }
+          ],
+          "note": "Послесловие: сверка JA, блоки 1–3, EN отсутствует"
+        }
+      ]
     }
   ],
   "updated": "2026-11-19T21:59:00"

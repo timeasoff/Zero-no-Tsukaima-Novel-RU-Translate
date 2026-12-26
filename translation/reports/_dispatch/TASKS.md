@@ -1,6 +1,6 @@
 # Реестр задач диспетчера
 
-Обновлено: 2026-12-27 00:36:58
+Обновлено: 2026-12-27 00:54:20
 
 Генерируется автоматически командой `python tools/dispatch.py`. Не редактируй вручную.
 
@@ -5268,4 +5268,29 @@ Polnyi perevod i audit v16-ch04: 15 blokov po JA, prefilytry, SMA A/B/C + Analyz
 - T-0206-S2: New, вычитка, зеркало и аудит
 - T-0206-S3: New, вычитка, зеркало и аудит
 - T-0206-S4: New, вычитка, зеркало и аудит
+
+## T-0207 — OPEN
+
+Редактура оставшихся глав тома 7 по JA, Южная Гота утверждена
+
+| ID | Режим | Глава | Статус | Попыток | Промпт |
+| --- | --- | --- | --- | --- | --- |
+| T-0207-S1 | full-audit | v07-ch05 | done | 1 | `agent_prompts/agent_prompt.v07-ch05.full-audit.md` |
+| T-0207-S2 | full-audit | v07-ch06 | done | 1 | `agent_prompts/agent_prompt.v07-ch06.full-audit.md` |
+| T-0207-S3 | full-audit | v07-ch07 | done | 1 | `agent_prompts/agent_prompt.v07-ch07.full-audit.md` |
+| T-0207-S4 | full-audit | v07-ch08 | done | 1 | `agent_prompts/agent_prompt.v07-ch08.full-audit.md` |
+| T-0207-S5 | full-audit | v07-ch09 | done | 1 | `agent_prompts/agent_prompt.v07-ch09.full-audit.md` |
+| T-0207-S6 | full-audit | v07-ch10 | done | 1 | `agent_prompts/agent_prompt.v07-ch10.full-audit.md` |
+| T-0207-S7 | full-audit | v07-epilogue | done | 1 | `agent_prompts/agent_prompt.v07-epilogue.full-audit.md` |
+| T-0207-S8 | full-audit | v07-afterword | done | 1 | `agent_prompts/agent_prompt.v07-afterword.full-audit.md` |
+
+Заметки:
+- T-0207-S1: Глава 5 — 17 блоков, JA, отчёт и зеркало
+- T-0207-S2: Глава 6 — 22 блоков, JA, отчёт и зеркало
+- T-0207-S3: Глава 7 — 23 блока, JA, отчёт и зеркало
+- T-0207-S4: Глава 8 — 9 блоков, JA, отчёт и зеркало
+- T-0207-S5: Глава 9 — 20 блоков, JA, отчёт и зеркало
+- T-0207-S6: Глава 10 — 16 блоков, JA, отчёт и зеркало
+- T-0207-S7: Эпилог: литературная редактура по JA, блоки 1–4
+- T-0207-S8: Послесловие: сверка JA, блоки 1–3, EN отсутствует
 
